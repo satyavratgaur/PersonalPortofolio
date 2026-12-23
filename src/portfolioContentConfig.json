@@ -342,6 +342,35 @@
         }
       },
       {
+        "id": "carLanes",
+        "headline": "Car Lanes - Browser Arcade Game",
+        "technologies": [
+          {
+            "stack": "JavaScript"
+          },
+          {
+            "stack": "HTML5 Canvas"
+          },
+          {
+            "stack": "Game Dev"
+          }
+        ],
+        "projectDescription": {
+          "Title": "Car Lanes - Browser Arcade Game",
+          "imageURL": "Logo.png",
+          "content": [
+            {
+              "para": "Built a lane-switching arcade game in vanilla JavaScript and HTML5 Canvas - dodge traffic, rack up a high score, and try to keep your streak alive."
+            },
+            {
+              "para": "Features smooth lane-change animations, background music and sound effects, confetti on new high scores, and persistent high-score tracking."
+            }
+          ],
+          "isExternal": true,
+          "Link": "https://satyavratgaur.github.io/car-lanes/"
+        }
+      },
+      {
         "id": "CreditCard",
         "headline": "Credit Card Delinquency Prediction",
         "technologies": [
