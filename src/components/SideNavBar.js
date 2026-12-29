@@ -1,4 +1,5 @@
 import React from 'react';
+import { getIcon } from '../assets';
 import styled from 'styled-components';
 import theme from '../styles/theme';
 import { FaTimes } from 'react-icons/fa';
@@ -92,7 +93,7 @@ const SideNavBar = ({ content, open, toggle }) => {
         <StyledLogo fill={initialGray} width={300} height={100} />
         <SideNavBarMenu>
           {content.segmentLinks.map((item) => {
-            const LinkIcon = require(`../assets/${item.icon}`).default;
+            const LinkIcon = getIcon(item.icon);
             const StyledLinkIcon = styled(LinkIcon)`
               ${SideNavBarLinkContainer}:hover & {
                 path {

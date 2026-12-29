@@ -3,6 +3,7 @@ import styled from 'styled-components';
 import Grid from '@material-ui/core/Grid';
 import Chip from '@material-ui/core/Chip';
 import theme from '../styles/theme';
+import { images } from '../assets';
 import Button from '@material-ui/core/Button';
 import Dialog from '@material-ui/core/Dialog';
 import MuiDialogTitle from '@material-ui/core/DialogTitle';
@@ -11,18 +12,6 @@ import MuiDialogActions from '@material-ui/core/DialogActions';
 
 const primaryColor = theme.palette.primary.main;
 
-const loadImage = (r) => {
-  let images = {};
-  r.keys().map((item) => {
-    images[item.replace('./', '')] = r(item);
-    return null;
-  });
-  return images;
-};
-
-const images = loadImage(
-  require.context('../assets/', false, /\.(png|jpe?g|svg)$/)
-);
 
 const ProjectsContainer = styled(Grid)`
   width: 100%;
@@ -132,7 +121,7 @@ const Projects = ({ projects }) => {
             </p>
           </DialogContent>
           <DialogActions>
-            <Button autoFocus onClick={handleClose} color='primary'>
+            <Button autoFocus disableFocusRipple onClick={handleClose} color='primary'>
               Close
             </Button>
           </DialogActions>
@@ -189,7 +178,7 @@ const Projects = ({ projects }) => {
                         Visit site
                       </Button>
                     )}
-                  <Button autoFocus onClick={handleClose} color='primary'>
+                  <Button autoFocus disableFocusRipple onClick={handleClose} color='primary'>
                     Close
                   </Button>
                 </DialogActions>
