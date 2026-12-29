@@ -259,6 +259,71 @@ const blobShadowTexture = () =>
     64
   );
 
+// Neon "ARCADE" sign on the back wall: tube-style lettering drawn once to a
+// canvas (layered glow, then a white-hot core), with a faint neon flicker.
+const NEON_BLUE = '#1ec8ff';
+
+function NeonSign() {
+  const material = useRef();
+  const glow = useRef();
+  const texture = useMemo(
+    () =>
+      makeTextTexture(
+        (ctx, w, h) => {
+          ctx.font = 'bold 150px Arial';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const x = w / 2;
+          const y = h / 2 + 6;
+          ctx.lineJoin = 'round';
+          // wide soft halo, then tighter glow, then the tube itself
+          [[60, 14], [30, 10], [12, 8]].forEach(([blur, width]) => {
+            ctx.shadowColor = NEON_BLUE;
+            ctx.shadowBlur = blur;
+            ctx.strokeStyle = NEON_BLUE;
+            ctx.lineWidth = width;
+            ctx.strokeText('ARCADE', x, y);
+          });
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = '#d8f6ff';
+          ctx.lineWidth = 3;
+          ctx.strokeText('ARCADE', x, y);
+        },
+        1024,
+        256
+      ),
+    []
+  );
+  useEffect(() => () => texture.dispose(), [texture]);
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    // mostly steady, with a brief stutter every few seconds
+    const stutter = t % 7 > 6.75 && Math.sin(t * 90) > 0 ? 0.55 : 1;
+    const level = (0.94 + Math.sin(t * 2.1) * 0.03 + Math.sin(t * 13.7) * 0.02) * stutter;
+    if (material.current) material.current.opacity = level;
+    if (glow.current) glow.current.intensity = 2.2 * level;
+  });
+
+  return (
+    <group position={[0, 2.55, -0.86]}>
+      <mesh>
+        <planeGeometry args={[2.4, 0.6]} />
+        <meshBasicMaterial
+          ref={material}
+          map={texture}
+          transparent
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* the sign's light washing the wall and the cabinet tops */}
+      <pointLight ref={glow} position={[0, 0, 0.5]} distance={3.2} color={NEON_BLUE} />
+    </group>
+  );
+}
+
 function Room() {
   const floor = useMemo(floorTexture, []);
   const shadow = useMemo(blobShadowTexture, []);
@@ -295,11 +360,8 @@ function Room() {
         <planeGeometry args={[6, 4]} />
         <meshStandardMaterial color="#120f17" roughness={0.95} />
       </mesh>
-      {/* neon tubes on the back wall */}
-      <mesh position={[0, 2.75, -0.88]}>
-        <boxGeometry args={[4.2, 0.035, 0.035]} />
-        <meshBasicMaterial color={PURPLE_LIGHT} toneMapped={false} />
-      </mesh>
+      <NeonSign />
+      {/* neon tube along the floor of the back wall */}
       <mesh position={[0, 0.06, -0.88]}>
         <boxGeometry args={[6, 0.02, 0.02]} />
         <meshBasicMaterial color={PURPLE} toneMapped={false} />
