@@ -16,13 +16,9 @@ export default defineConfig({
   build: {
     outDir: 'build',
     target: 'es2019',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          three: ['three', '@react-three/fiber'],
-        },
-      },
-    },
+    // three.js lives in the lazy /arcade chunk; it must not be split into a
+    // shared chunk, or the home page would preload it.
+    chunkSizeWarningLimit: 1000,
   },
   server: { port: 3000 },
 });
