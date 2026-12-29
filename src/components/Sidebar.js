@@ -1,4 +1,5 @@
 import React from 'react';
+import { getIcon } from '../assets';
 import styled from 'styled-components';
 import theme from '../styles/theme';
 import profilePhoto from '../assets/universal_photo_1.jpeg';
@@ -124,7 +125,7 @@ const Sidebar = ({ sidebarContent }) => {
             transition: width 1s;
           }
         `;
-        const LinkIcon = require(`../assets/${item.icon}`).default;
+        const LinkIcon = getIcon(item.icon);
         const StyledLinkIcon = styled(LinkIcon)`
           padding: 12px;
           ${SocialMediaContainer}:hover & {

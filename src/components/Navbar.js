@@ -1,4 +1,5 @@
 import React from 'react';
+import { getIcon } from '../assets';
 import styled from 'styled-components';
 import theme from '../styles/theme';
 import Logo from '../assets/LogoLarge';
@@ -98,7 +99,7 @@ const Navbar = ({ contentConfig, toggle }) => {
       <NavbarLinks>
         {contentConfig.segmentLinks.map((item) => {
           //dynamic imports
-          const LinkIcon = require(`../assets/${item.icon}`).default;
+          const LinkIcon = getIcon(item.icon);
           const StyledLinkIcon = styled(LinkIcon)`
             ${LinkContainer}:hover & {
               path {

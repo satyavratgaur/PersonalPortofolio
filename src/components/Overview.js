@@ -1,5 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
+import { images } from '../assets';
 import profilePhoto from '../assets/universal_photo.jpeg';
 
 const OverviewContainer = styled.div``;
@@ -54,17 +55,6 @@ const MediaCard = ({ src, title, heading, subheading, content }) => {
 //   });
 // };
 
-const loadImage = (r) => {
-  let images = {};
-  r.keys().map((item, index) => {
-    images[item.replace('./', '')] = r(item);
-  });
-  return images;
-};
-
-const images = loadImage(
-  require.context('../assets/', false, /\.(png|jpe?g|svg)$/)
-);
 
 const Overview = ({ interests }) => {
   return (
