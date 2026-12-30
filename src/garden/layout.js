@@ -52,6 +52,7 @@ for (const side of [-1, 1]) {
     stones.push({ x: side * x, z: (rand() - 0.5) * 0.3, s: 0.4 + rand() * 0.1 });
   }
 }
+// (side paths to the two far corners are added below, with the corners)
 export const PATH_STONES = stones;
 
 // ---- stalls ---------------------------------------------------------------
@@ -107,6 +108,60 @@ export const SOCIALS_BOARD = {
     })),
 };
 
+// ---- the far corners: zen lawn and digital twin -------------------------------
+
+// A round lawn of green grass in the far north-west corner with one bonsai,
+// a meditation cushion facing it, and two lanterns. Sitting here plays music
+// and opens the chants.
+export const ZEN = {
+  id: 'zen',
+  x: -14.4,
+  z: -14.2,
+  r: 3.3, // lawn radius
+  bonsai: { x: -15.5, z: -15.3 },
+  // the cushion sits between the bonsai and the garden, facing the bonsai
+  cushion: { x: -13.9, z: -13.7 },
+  lanterns: [
+    { x: -16.9, z: -12.6 },
+    { x: -12.8, z: -16.9 },
+  ],
+};
+
+// A lantern-lit hexagonal pavilion in the far north-east corner, mirroring the
+// zen lawn, with a glowing core: "Meet my digital twin".
+export const TWIN = {
+  id: 'twin',
+  x: 14.6,
+  z: -14.4,
+  r: 1.9, // pavilion radius, posts sit on this circle
+  front: { x: 12.9, z: -12.7 }, // where you stand to talk, toward the loop
+  lanterns: [
+    { x: 16.9, z: -12.3 },
+    { x: 12.5, z: -16.9 },
+  ],
+};
+TWIN.facing = Math.atan2(TWIN.front.x - TWIN.x, TWIN.front.z - TWIN.z);
+
+// stepping stones from the loop to each corner (their own random sequence, so
+// the trees and rocks below keep the shapes they had before these existed)
+const sideRand = seeded(1229);
+const sidePath = (fromTheta, to, stop) => {
+  const from = loopPoint(fromTheta);
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const length = Math.hypot(dx, dz) - stop;
+  for (let d = 0.9; d < length; d += 0.9) {
+    const t = d / Math.hypot(dx, dz);
+    stones.push({
+      x: from.x + dx * t + (sideRand() - 0.5) * 0.25,
+      z: from.z + dz * t + (sideRand() - 0.5) * 0.25,
+      s: 0.4 + sideRand() * 0.1,
+    });
+  }
+};
+sidePath(deg(222), ZEN, ZEN.r - 0.2);
+sidePath(deg(138), TWIN, TWIN.r + 0.6);
+
 // ---- scenery --------------------------------------------------------------
 
 // Cherry trees between the stalls and in the corners, all outside the loop:
@@ -120,7 +175,8 @@ for (let i = 0; i < STALLS.length - 1; i++) {
     s: 0.9 + rand() * 0.35,
   });
 }
-[[-16.5, 16.2], [16.5, 16.2], [-16.8, -16.5], [16.8, -16.6]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
+// the two far corners hold the zen lawn and the twin pavilion instead
+[[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
 
 // Rock groups in the raked sand between the loop and the pond, each with
@@ -147,6 +203,8 @@ export const POND_RIM = Array.from({ length: 34 }, (_, i) => {
 export const LANTERNS = [
   ...[12, 52, 128, 168, 192, 232, 308, 348].map((d) => loopPoint(deg(d), 1.3)),
   ...[-1, 1].map((side) => ({ x: side * 1.4, z: 14.6 })),
+  ...ZEN.lanterns,
+  ...TWIN.lanterns,
 ];
 
 // ---- collisions -----------------------------------------------------------
@@ -162,6 +220,13 @@ const circles = [
     z: SOCIALS_BOARD.z - Math.sin(SOCIALS_BOARD.facing) * k,
     r: 0.3,
   })),
+  // the bonsai on its stand, and the twin pavilion's six posts and core
+  { x: ZEN.bonsai.x, z: ZEN.bonsai.z, r: 0.6 },
+  ...Array.from({ length: 6 }, (_, i) => {
+    const a = TWIN.facing + Math.PI / 6 + (i * Math.PI) / 3;
+    return { x: TWIN.x + Math.sin(a) * TWIN.r, z: TWIN.z + Math.cos(a) * TWIN.r, r: 0.18 };
+  }),
+  { x: TWIN.x, z: TWIN.z, r: 0.7 },
   // torii pillars
   { x: -2.1, z: 18.6, r: 0.3 },
   { x: 2.1, z: 18.6, r: 0.3 },
@@ -194,4 +259,9 @@ export const POINTS_OF_INTEREST = [
   ...STALLS.map((st) => ({ id: st.id, x: st.x + Math.sin(st.facing) * 1.45, z: st.z + Math.cos(st.facing) * 1.45 })),
   // shorter reach, so its card doesn't cover the walking hint at the start
   { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
+  { id: ZEN.id, x: ZEN.cushion.x, z: ZEN.cushion.z, reach: 2.6 },
+  { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 2.8 },
 ];
+
+// The Car Lanes stall holds a playable cabinet instead of a counter.
+export const ARCADE_STALL_ID = 'carLanes';

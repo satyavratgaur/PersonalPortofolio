@@ -4,8 +4,14 @@ import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
-import { SOCIALS_BOARD, SPAWN, STALLS } from './layout';
+import { ARCADE_STALL_ID, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
 import { getIcon } from '../assets';
+import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
+import { CHANTS } from './zen/chants';
+import { createZenAudio } from './zen/zenAudio';
+import ChantPanel from './zen/ChantPanel';
+import TwinChat from './twin/TwinChat';
+import { askTwin } from './twin/askTwin';
 
 const KEYS = {
   ArrowUp: 'up',
@@ -62,6 +68,7 @@ const Back = styled.a`
   &:hover span { text-decoration: underline; }
   .short { display: none; }
   b { font-weight: 800; }
+  &.compact .full-name { display: none; }
   @media (max-width: 480px) {
     .full, .full-name { display: none; }
     .short { display: inline; margin-left: 0; font-size: 16px; color: #fff; }
@@ -169,6 +176,36 @@ const Socials = styled.ul`
   b { font: 700 14px 'Muli', sans-serif; color: #fff; }
 `;
 
+// The button on a card that starts something: play the cabinet, sit down.
+const Action = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  margin-right: 14px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: #ffb85c;
+  color: #2a1d16;
+  font: 800 14px 'Muli', sans-serif;
+  cursor: pointer;
+  &:hover { background: #ffc77d; }
+  kbd { font: 700 11px 'Muli', sans-serif; opacity: 0.65; }
+`;
+
+// Full-screen layer while playing the cabinet: catches clicks and taps so they
+// reach the game instead of walking the visitor away.
+const PlayLayer = styled.div`
+  position: absolute;
+  inset: 0;
+`;
+
+const PlayHint = styled(Hint)`
+  bottom: 18px;
+  pointer-events: none;
+`;
+
 const JumpButton = styled.button`
   position: absolute;
   right: 18px;
@@ -242,10 +279,31 @@ function DebugProbe({ output }) {
   return null;
 }
 
+// When the visitor stands up from the cushion, the camera looks back out
+// toward the loop.
+const FROM_ZEN_YAW = Math.atan2(-ZEN.x, -ZEN.z);
+
+const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+
 export default function GardenPage() {
   const [ready, setReady] = useState(false);
   const [near, setNear] = useState(null);
   const [hasMoved, setHasMoved] = useState(false);
+  // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
+  const [mode, setMode] = useState('walk');
+  const [muted, setMuted] = useState(false);
+  const [chantId, setChantId] = useState(CHANTS[0].id);
+  const [twinMessages, setTwinMessages] = useState([]);
+  const [twinPending, setTwinPending] = useState(false);
+  const twinInput = useRef();
+  const nearRef = useRef(null);
+  nearRef.current = near;
+  const chantRef = useRef(chantId);
+  chantRef.current = chantId;
+  const game = useMemo(() => createCarLanes(), []);
+  const zen = useMemo(() => createZenAudio(), []);
+  const justEntered = useRef(false);
+  const swipe = useRef(null);
   const touch = useMemo(isTouchDevice, []);
   const debug = useMemo(debugEnabled, []);
   const debugOutput = useRef();
@@ -257,6 +315,7 @@ export default function GardenPage() {
     moveDir: null,
     focus: null,
     camYaw: Math.PI, // looking north, into the garden
+    mode: 'walk',
   });
 
   // ?debug also exposes the walker's state for testing in the console
@@ -264,13 +323,134 @@ export default function GardenPage() {
     if (debug) window.__garden = state.current;
   }, [debug]);
 
+  useEffect(
+    () => () => {
+      game.dispose();
+      zen.dispose();
+    },
+    [game, zen]
+  );
   useEffect(() => {
-    const set = (e, down) => {
+    game.setMuted(muted);
+    zen.setMuted(muted);
+  }, [game, zen, muted]);
+
+  const releaseKeys = useCallback(() => Object.keys(state.current.keys).forEach((k) => (state.current.keys[k] = false)), []);
+
+  const switchMode = useCallback(
+    (next) => {
+      releaseKeys();
+      state.current.mode = next;
+      setMode(next);
+    },
+    [releaseKeys]
+  );
+
+  // ---- the arcade stall ----
+  const startPlaying = useCallback(() => {
+    justEntered.current = true;
+    setTimeout(() => (justEntered.current = false), 300);
+    state.current.target = null;
+    game.resume();
+    switchMode('play');
+    setHasMoved(true);
+  }, [game, switchMode]);
+
+  const stopPlaying = useCallback(() => {
+    game.pause();
+    switchMode('walk');
+  }, [game, switchMode]);
+
+  // ---- the zen lawn ----
+  const sitDown = useCallback(() => {
+    const s = state.current;
+    s.target = { x: ZEN.cushion.x, z: ZEN.cushion.z };
+    s.focus = { x: ZEN.bonsai.x, z: ZEN.bonsai.z };
+    zen.play(chantId); // inside the key press or click, so the browser allows audio
+    switchMode('sit');
+    setHasMoved(true);
+  }, [zen, chantId, switchMode]);
+
+  const standUp = useCallback(() => {
+    zen.stop();
+    const s = state.current;
+    s.target = null;
+    s.focus = null;
+    s.camYaw = FROM_ZEN_YAW;
+    switchMode('walk');
+  }, [zen, switchMode]);
+
+  const chooseChant = useCallback(
+    (id) => {
+      setChantId(id);
+      zen.play(id);
+    },
+    [zen]
+  );
+
+  // ---- the twin ----
+  const sendToTwin = useCallback(
+    async (message) => {
+      const history = twinMessages;
+      setTwinMessages((m) => [...m, { from: 'you', text: message }]);
+      setTwinPending(true);
+      const [reply] = await Promise.all([askTwin(message, history), new Promise((r) => setTimeout(r, 700))]);
+      setTwinMessages((m) => [...m, { from: 'twin', text: reply }]);
+      setTwinPending(false);
+    },
+    [twinMessages]
+  );
+
+  useEffect(() => {
+    const onDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // typing to the twin: keys are letters, not footsteps; Esc leaves the box
+      if (isTyping(e.target)) {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      const s = state.current;
+      if (s.mode === 'play') {
+        if (e.key === 'Escape') return stopPlaying();
+        const action = CAR_LANES_KEYS[e.key];
+        if (!action) return;
+        e.preventDefault();
+        if (!e.repeat) game.input(action, true);
+        return;
+      }
+      if (s.mode === 'sit') {
+        const index = CHANTS.findIndex((c) => c.id === chantRef.current);
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          standUp();
+        } else if (/^[1-4]$/.test(e.key)) chooseChant(CHANTS[Number(e.key) - 1].id);
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          chooseChant(CHANTS[(index + 1) % CHANTS.length].id);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          chooseChant(CHANTS[(index + CHANTS.length - 1) % CHANTS.length].id);
+        } else if (e.key === 'm' || e.key === 'M') setMuted((m) => !m);
+        return;
+      }
+      if (e.key === 'Enter' && !e.repeat) {
+        const at = nearRef.current;
+        if (at === ARCADE_STALL_ID) {
+          e.preventDefault();
+          startPlaying();
+        } else if (at === ZEN.id) {
+          e.preventDefault();
+          sitDown();
+        } else if (at === TWIN.id && twinInput.current) {
+          e.preventDefault();
+          twinInput.current.focus();
+        }
+        return;
+      }
       if (e.key === ' ') {
         e.preventDefault();
-        if (down && !e.repeat) {
-          state.current.jumpRequest = true;
+        if (!e.repeat) {
+          s.jumpRequest = true;
           setHasMoved(true);
         }
         return;
@@ -278,22 +458,29 @@ export default function GardenPage() {
       const key = KEYS[e.key];
       if (!key) return;
       e.preventDefault();
-      state.current.keys[key] = down;
-      if (down) setHasMoved(true);
+      s.keys[key] = true;
+      setHasMoved(true);
     };
-    const onDown = (e) => set(e, true);
-    const onUp = (e) => set(e, false);
-    // let go of every key if the window loses focus mid-walk
-    const onBlur = () => Object.keys(state.current.keys).forEach((k) => (state.current.keys[k] = false));
+    const onUp = (e) => {
+      const s = state.current;
+      if (s.mode === 'play') {
+        const action = CAR_LANES_KEYS[e.key];
+        if (action) game.input(action, false);
+        return;
+      }
+      const key = KEYS[e.key];
+      if (key) s.keys[key] = false;
+    };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
-    window.addEventListener('blur', onBlur);
+    // let go of every key if the window loses focus mid-walk
+    window.addEventListener('blur', releaseKeys);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
-      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', releaseKeys);
     };
-  }, []);
+  }, [game, startPlaying, stopPlaying, sitDown, standUp, chooseChant, releaseKeys]);
 
   const walkTo = useCallback((x, z, focus = null) => {
     state.current.target = { x, z };
@@ -304,20 +491,39 @@ export default function GardenPage() {
   const onGroundPointer = useCallback(
     (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      if (state.current.mode !== 'walk') return;
       walkTo(e.point.x, e.point.z);
     },
     [walkTo]
   );
 
-  // Walk to the path in front of the stall, then turn to face its sign.
+  // Walk to the path in front of the stall, then turn to face its sign. At
+  // the arcade stall, a click when you're already there starts a game.
   const onSelectStall = useCallback(
-    (stall) =>
+    (stall) => {
+      if (state.current.mode !== 'walk') return;
+      if (stall.id === ARCADE_STALL_ID && nearRef.current === ARCADE_STALL_ID) return startPlaying();
       walkTo(stall.approach.x, stall.approach.z, {
         x: stall.x + Math.sin(stall.facing) * 1.45,
         z: stall.z + Math.cos(stall.facing) * 1.45,
-      }),
-    [walkTo]
+      });
+    },
+    [walkTo, startPlaying]
   );
+
+  // Walk to the cushion's edge, facing the bonsai; sitting is a separate step.
+  const onSelectZen = useCallback(() => {
+    if (state.current.mode !== 'walk') return;
+    const dx = ZEN.cushion.x - ZEN.bonsai.x;
+    const dz = ZEN.cushion.z - ZEN.bonsai.z;
+    const d = Math.hypot(dx, dz);
+    walkTo(ZEN.cushion.x + (dx / d) * 0.9, ZEN.cushion.z + (dz / d) * 0.9, ZEN.bonsai);
+  }, [walkTo]);
+
+  const onSelectTwin = useCallback(() => {
+    if (state.current.mode !== 'walk') return;
+    walkTo(TWIN.front.x, TWIN.front.z, { x: TWIN.x, z: TWIN.z });
+  }, [walkTo]);
 
   // Walk up to the socials board and face it.
   const onSelectSocials = useCallback(
@@ -331,8 +537,30 @@ export default function GardenPage() {
     setHasMoved(true);
   }, []);
 
+  // Touch while playing: tap to start, tap a half of the screen or swipe to
+  // switch lanes. A mouse click starts or restarts, like on /arcade.
+  const onPlayPointerDown = (e) => {
+    swipe.current = { x: e.clientX };
+  };
+  const onPlayPointerUp = (e) => {
+    if (!swipe.current || justEntered.current) return;
+    const dx = e.clientX - swipe.current.x;
+    swipe.current = null;
+    const gameState = game.getState();
+    if (e.pointerType === 'mouse' || gameState === 'start' || gameState === 'gameOver') {
+      game.input('start');
+      return;
+    }
+    if (Math.abs(dx) > 30) game.input(dx < 0 ? 'left' : 'right');
+    else game.input(e.clientX < window.innerWidth / 2 ? 'left' : 'right');
+  };
+
+  const walking = mode === 'walk';
   const nearSocials = near === SOCIALS_BOARD.id;
+  const nearZen = near === ZEN.id;
+  const nearTwin = near === TWIN.id;
   const nearStall = near && STALLS.find((s) => s.id === near);
+  const nearArcade = near === ARCADE_STALL_ID;
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
   return (
@@ -348,7 +576,16 @@ export default function GardenPage() {
         }}
       >
         <GardenScene onGroundPointer={onGroundPointer} />
-        <Stalls state={state} onNearChange={setNear} onSelect={onSelectStall} onSelectSocials={onSelectSocials} />
+        <Stalls
+          state={state}
+          game={game}
+          mode={mode}
+          onNearChange={setNear}
+          onSelect={onSelectStall}
+          onSelectSocials={onSelectSocials}
+          onSelectZen={onSelectZen}
+          onSelectTwin={onSelectTwin}
+        />
         <Walker state={state} />
         <FollowCamera state={state} />
         {debug && <DebugProbe output={debugOutput} />}
@@ -356,15 +593,63 @@ export default function GardenPage() {
       <Loading style={{ opacity: ready ? 0 : 1 }}>Opening the garden gate…</Loading>
 
       <TopBar>
-        <Back href="/">
+        <Back href="/" className={walking ? undefined : 'compact'}>
           <span className="short">← Portfolio</span>
           <b className="full-name">Satyavrat Gaur</b>
           <span className="full">← Classic portfolio</span>
         </Back>
-        <Pill href="/arcade">Arcade</Pill>
+        {mode === 'play' ? (
+          <span style={{ display: 'flex', gap: 8 }}>
+            <Pill as="button" onClick={() => setMuted((m) => !m)} aria-pressed={muted}>
+              {muted ? 'Sound off' : 'Sound on'}
+            </Pill>
+            <Pill as="button" onClick={stopPlaying}>
+              {touch ? 'Step back' : 'Step back · Esc'}
+            </Pill>
+          </span>
+        ) : (
+          <Pill href="/arcade">Arcade</Pill>
+        )}
       </TopBar>
 
-      {nearSocials ? (
+      {mode === 'play' && (
+        <>
+          <PlayLayer onPointerDown={onPlayPointerDown} onPointerUp={onPlayPointerUp} />
+          <PlayHint>
+            {touch ? (
+              'Tap to start. Tap left or right, or swipe, to switch lanes.'
+            ) : (
+              <>
+                <kbd>Space</kbd> start · <kbd>←</kbd>
+                <kbd>→</kbd> switch lanes · <kbd>↑</kbd> boost · <kbd>Esc</kbd> step back
+              </>
+            )}
+          </PlayHint>
+        </>
+      )}
+
+      {mode === 'sit' && (
+        <ChantPanel
+          chantId={chantId}
+          onSelect={chooseChant}
+          onStand={standUp}
+          muted={muted}
+          onToggleMute={() => setMuted((m) => !m)}
+          touch={touch}
+        />
+      )}
+
+      {!walking ? null : nearTwin ? (
+        <TwinChat messages={twinMessages} pending={twinPending} onSend={sendToTwin} inputRef={twinInput} />
+      ) : nearZen ? (
+        <Card key="zen">
+          <h2>The zen lawn</h2>
+          <p>Sit on the cushion, listen, and read one of four chants: the Gita, Psalm 23, the Heart Sutra, or simply strings.</p>
+          <Action onClick={sitDown}>
+            Sit a while{!touch && <kbd>Enter</kbd>}
+          </Action>
+        </Card>
+      ) : nearSocials ? (
         <Card key="socials">
           <h2>Find me online</h2>
           <Socials>
@@ -393,6 +678,12 @@ export default function GardenPage() {
               <li key={t}>{t}</li>
             ))}
           </ul>
+          {nearArcade && (
+            <Action onClick={startPlaying}>
+              Play {name}
+              {!touch && <kbd>Enter</kbd>}
+            </Action>
+          )}
           {nearStall.link ? (
             <a href={nearStall.link} target="_blank" rel="noopener noreferrer">
               Visit {name} ↗
@@ -405,21 +696,21 @@ export default function GardenPage() {
         ready && (
           <Hint style={{ opacity: hasMoved ? 0 : 1 }}>
             {touch ? (
-              'Tap the ground to walk, and the button to jump. Each stall along the path is one of my projects.'
+              'Tap the ground to walk, and the button to jump. Each stall is one of my projects; the far corners hold a zen lawn and my digital twin.'
             ) : (
               <>
                 Walk with <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
                 <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. Each stall along the path is one
-                of my projects.
+                of my projects; the far corners hold a zen lawn and my digital twin.
               </>
             )}
           </Hint>
         )
       )}
       {/* hidden while a card is open, so it never covers the card's links */}
-      {touch && ready && !near && (
+      {touch && ready && walking && !near && (
         <JumpButton onPointerDown={jump} aria-label="Jump">
           Jump
         </JumpButton>
