@@ -57,42 +57,65 @@ export const PATH_STONES = stones;
 
 // ---- stalls ---------------------------------------------------------------
 
-// One stall per project, newest first (the order of portfolioContentConfig),
-// spread round the loop so the first one is right where the gate path meets it.
+// The newer projects each get a stall; the university projects share one wide
+// booth. Going round from the gate: Saturday.place and Strobe.fyi stand nearest
+// it, BetHabit at the east end of the bridge path (the zen lawn is at the west
+// end), Car Lanes and the university booth either side of the soccer goal.
 const projects = config.mainContent.projects;
 const STALL_SETBACK = 3.3;
 export const STALL_RADIUS = 1.7;
-// The spot straight across from the gate belongs to the soccer goal, so the
-// three stalls to its left stand a little further round than even spacing
-// would put them.
-const NUDGE = { CreditCard: 20, handigit: 5, homomorphicEncryption: 2 }; // degrees
-export const STALLS = projects.map((project, i) => {
-  // spread from 36° to 324°, leaving the area by the gate for the socials board
-  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1) + deg(NUDGE[project.id] || 0);
+export const BOOTH_WIDTH = 4.8;
+export const BOOTH_ID = 'universityProjects';
+
+const placeAt = (degrees) => {
+  const theta = deg(degrees);
   const pathPoint = loopPoint(theta);
   const x = (LOOP.rx + STALL_SETBACK) * Math.sin(theta);
   const z = (LOOP.rz + STALL_SETBACK) * Math.cos(theta);
-  const facing = Math.atan2(pathPoint.x - x, pathPoint.z - z);
   return {
-    id: project.id,
-    theta,
-    title: project.headline,
-    technologies: project.technologies.map((t) => t.stack),
-    link: project.projectDescription && project.projectDescription.Link,
-    // what the project is: its write-up, and its picture when it has its own
-    // (Logo.png is the site logo, standing in for the newer projects)
-    paragraphs: ((project.projectDescription && project.projectDescription.content) || []).map((c) => c.para),
-    image:
-      project.projectDescription && project.projectDescription.imageURL !== 'Logo.png'
-        ? project.projectDescription.imageURL
-        : null,
     x,
     z,
-    facing,
+    facing: Math.atan2(pathPoint.x - x, pathPoint.z - z),
     // where a click on the stall sends the walker: on the path, in front of it
     approach: { x: pathPoint.x + (x - pathPoint.x) * 0.25, z: pathPoint.z + (z - pathPoint.z) * 0.25 },
   };
-});
+};
+const describe = (id) => {
+  const project = projects.find((p) => p.id === id);
+  const about = project.projectDescription || {};
+  return {
+    id,
+    title: project.headline,
+    technologies: project.technologies.map((t) => t.stack),
+    link: about.Link,
+    // what the project is: its write-up, and its picture when it has its own
+    // (Logo.png is the site logo, standing in for the newer projects)
+    paragraphs: (about.content || []).map((c) => c.para),
+    image: about.imageURL !== 'Logo.png' ? about.imageURL : null,
+  };
+};
+export const STALLS = [
+  { ...describe('saturdayPlace'), ...placeAt(36) },
+  { ...describe('betHabit'), ...placeAt(90) },
+  { ...describe('carLanes'), ...placeAt(144) },
+  {
+    id: BOOTH_ID,
+    title: 'University Projects',
+    technologies: [],
+    paragraphs: [],
+    ...placeAt(216),
+    // `short` is the caption under each picture on the booth's board
+    projects: [
+      { ...describe('RDMVS'), short: 'Research Data Management' },
+      { ...describe('ArApp'), short: 'City Vision' },
+      { ...describe('homomorphicEncryption'), short: 'Homomorphic Encryption' },
+      { ...describe('handigit'), short: 'Handwritten Digits' },
+      { ...describe('CreditCard'), short: 'Credit Card Delinquency' },
+    ],
+  },
+  { ...describe('strobe'), ...placeAt(324) },
+];
+const stallById = (id) => STALLS.find((s) => s.id === id);
 
 // ---- socials board --------------------------------------------------------
 
@@ -120,27 +143,26 @@ export const SOCIALS_BOARD = {
     })),
 };
 
-// ---- the far corners: zen lawn and digital twin -------------------------------
+// ---- zen lawn and digital twin ------------------------------------------------
 
-// A round lawn of green grass in the far north-west corner with one bonsai,
-// a meditation cushion facing it, and two lanterns. Sitting here plays music
-// and opens the chants.
+// A round lawn of green grass on the west side, where the path over the bridge
+// ends, with one bonsai, a meditation cushion facing it, and two lanterns.
+// Sitting here plays music and opens the chants.
 export const ZEN = {
   id: 'zen',
-  x: -14.6,
-  z: -14.4,
-  r: 4.1, // lawn radius
-  bonsai: { x: -15.9, z: -15.7 },
+  x: -15,
+  z: 0,
+  r: 3.4, // lawn radius: it fills the space between the loop and the fence
+  bonsai: { x: -16.9, z: 0 },
   // the cushion sits between the bonsai and the garden, facing the bonsai
-  cushion: { x: -14.0, z: -13.8 },
+  cushion: { x: -14.2, z: 0 },
   lanterns: [
-    { x: -17.8, z: -12.0 },
-    { x: -12.2, z: -17.8 },
+    { x: -16.7, z: -3.6 },
+    { x: -16.7, z: 3.6 },
   ],
 };
 
-// A lantern-lit hexagonal pavilion in the far north-east corner, mirroring the
-// zen lawn, with a glowing core: "Meet my digital twin".
+// A lantern-lit hexagonal pavilion in the far north-east corner, with a glowing core: "Meet my digital twin".
 export const TWIN = {
   id: 'twin',
   x: 14.8,
@@ -154,7 +176,7 @@ export const TWIN = {
 };
 TWIN.facing = Math.atan2(TWIN.front.x - TWIN.x, TWIN.front.z - TWIN.z);
 
-// stepping stones from the loop to each corner (their own random sequence, so
+// stepping stones from the loop to the twin's corner (their own random sequence, so
 // the trees and rocks below keep the shapes they had before these existed)
 const sideRand = seeded(1229);
 // The walkway runs dead centre between the two stalls either side of it: on
@@ -187,35 +209,24 @@ const sidePath = (from, to, stop) => {
     });
   }
 };
-// the zen lawn sits behind the gap between the 6th and 7th stalls, the twin
-// behind the gap between the 3rd and 4th
-sidePath(throughGap(ZEN, STALLS[5], STALLS[6]), ZEN, ZEN.r - 0.2);
-sidePath(throughGap(TWIN, STALLS[2], STALLS[3]), TWIN, TWIN.r + 0.6);
+// the twin sits behind the gap between BetHabit and Car Lanes
+sidePath(throughGap(TWIN, stallById('betHabit'), stallById('carLanes')), TWIN, TWIN.r + 0.6);
 
 // ---- scenery --------------------------------------------------------------
 
 // Cherry trees between the stalls and in the corners, all outside the loop:
-// inside it they'd sit between the camera and the stall you're facing.
-const trees = [];
-for (let i = 0; i < STALLS.length - 1; i++) {
-  const theta = (STALLS[i].theta + STALLS[i + 1].theta) / 2;
-  trees.push({
-    x: (LOOP.rx + 4.6) * Math.sin(theta),
-    z: (LOOP.rz + 4.6) * Math.cos(theta),
-    s: 0.9 + rand() * 0.35,
-  });
-}
-// The two trees in front of the zen lawn and the twin pavilion blocked the
-// view walking up to them: they stand behind each, in the far corner, instead.
-const BEHIND = { [-1]: { x: -18.1, z: -18.0 }, [1]: { x: 18.1, z: -18.0 } };
-trees.forEach((t) => {
-  if (t.z < -5 && Math.abs(t.x) > 10) Object.assign(t, BEHIND[Math.sign(t.x)]);
-});
-// The tree between the Car Lanes arcade and the Credit Card stall would crowd
-// the soccer goal: it stands midway between the goal and the arcade.
-trees.forEach((t) => {
-  if (Math.abs(t.x) < 4 && t.z < -15) Object.assign(t, { x: 4.8, z: -15.8 });
-});
+// inside it they'd sit between the camera and the stall you're facing. None
+// stand in front of the zen lawn, the twin or the goal.
+const trees = [
+  { x: 13.9, z: 7.6 }, // Saturday.place | BetHabit
+  { x: 18.1, z: -18.0 }, // behind the twin
+  { x: 4.8, z: -15.8 }, // goal | Car Lanes
+  { x: -4.8, z: -16.2 }, // goal | university booth
+  { x: -14.4, z: -8.2 }, // university booth | zen lawn
+  { x: -17.0, z: -13.2 }, // the far north-west corner, a small grove
+  { x: -12.8, z: -17.2 },
+  { x: -13.9, z: 7.6 }, // zen lawn | Strobe
+].map((t) => ({ ...t, s: 0.9 + rand() * 0.35 }));
 // the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
@@ -236,8 +247,8 @@ export const ROCK_GROUPS = [deg(45), deg(135), deg(225), deg(315)].map((theta) =
 
 // ---- experience: one rock group each --------------------------------------
 
-// Each rock group in the sand tells part of my story, with a balloon that
-// rises over it as you come near. From the gate: MGM on the near left,
+// Each rock group in the sand tells part of my story, with a banner standing
+// behind it, on the pond side. From the gate: MGM on the near left,
 // Arizona State University on the near right, Select Portfolio Servicing far
 // right, Thapar Institute far left. Roles come from portfolioContentConfig; the
 // degrees from the classic portfolio's sidebar.
@@ -259,22 +270,22 @@ const yearsOf = (durations) => {
 const EXPERIENCE_AT = {
   [deg(315)]: {
     id: 'exp-mgm', kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'],
-    colors: { balloon: '#d4a943', board: '#1b1712', ink: '#e2bf62' }, emblem: 'lion',
+    initials: 'MGM', colors: { cloth: '#d4a943', ink: '#33200a' }, emblem: 'lion',
     roles: rolesAt('MGM Resorts International'),
   },
   [deg(45)]: {
     id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'],
-    colors: { balloon: '#8c1d40', board: '#fdf6e3', ink: '#8c1d40' }, emblem: 'asu', topper: 'pitchfork',
+    initials: 'ASU', colors: { cloth: '#8c1d40', ink: '#ffc627' }, emblem: 'pitchfork',
     degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University'),
   },
   [deg(135)]: {
     id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'],
-    colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' }, emblem: 'sps',
+    initials: 'SPS', colors: { cloth: '#2360bd', ink: '#ffffff' },
     roles: rolesAt('Select Portfolio Servicing'),
   },
   [deg(225)]: {
     id: 'exp-thapar', kind: 'Studies', name: 'Thapar Institute', short: ['Thapar', 'Institute'],
-    colors: { balloon: '#ffffff', glow: 0.5, board: '#f6f7fb', ink: '#9e1f17' }, emblem: 'ti',
+    initials: 'TI', colors: { cloth: '#fbfaf6', ink: '#d0202a' },
     degree: 'BS in ECE, 2013 \u2013 2017', years: '2013 \u2013 2017', roles: [],
   },
 };
@@ -286,6 +297,8 @@ ROCK_GROUPS.forEach((g) => {
   Object.assign(g, e, {
     years: e.years || yearsOf(e.roles.map((r) => r.duration)),
     front: { x: g.x + out.x * 2.5, z: g.z + out.z * 2.5 },
+    // behind the rocks as seen from the path, its face toward the path
+    banner: { x: g.x - out.x * 1.45, z: g.z - out.z * 1.45, facing: Math.atan2(out.x, out.z) },
   });
 });
 export const EXPERIENCE = ROCK_GROUPS;
@@ -327,9 +340,17 @@ export const LANTERNS = [
 // ---- collisions -----------------------------------------------------------
 
 const circles = [
-  ...STALLS.map((s) => ({ x: s.x, z: s.z, r: STALL_RADIUS })),
+  // a stall is one circle; the wide booth is a row of them
+  ...STALLS.flatMap((s) =>
+    (s.projects ? [-1.7, -0.85, 0, 0.85, 1.7] : [0]).map((k) => ({
+      x: s.x + Math.cos(s.facing) * k,
+      z: s.z - Math.sin(s.facing) * k,
+      r: s.projects ? 1.5 : STALL_RADIUS,
+    }))
+  ),
   ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.35 })),
   ...ROCK_GROUPS.flatMap((g) => g.rocks.map((r) => ({ x: r.x, z: r.z, r: r.s * 0.95 }))),
+  ...ROCK_GROUPS.map((g) => ({ x: g.banner.x, z: g.banner.z, r: 0.2 })),
   ...LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
   // the socials board: a row of circles along its whole width
   ...[-1.2, -0.6, 0, 0.6, 1.2].map((k) => ({
