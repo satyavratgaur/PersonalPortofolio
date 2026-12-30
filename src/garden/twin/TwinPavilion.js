@@ -28,10 +28,10 @@ const signTexture = () => {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#9fe6ff';
   ctx.font = '600 24px Arial, sans-serif';
-  ctx.fillText('DIGITAL TWIN', c.width / 2, 58);
+  ctx.fillText('COME SAY HELLO', c.width / 2, 58);
   ctx.fillStyle = '#f4ead8';
   ctx.font = `46px ${DISPLAY}`;
-  ctx.fillText('Meet my digital twin', c.width / 2, 132);
+  ctx.fillText("Satya's Digital Twin", c.width / 2, 132);
   ctx.fillStyle = '#c9bfe8';
   ctx.font = 'italic 24px Georgia, "Times New Roman", serif';
   ctx.fillText('Ask it anything about my work', c.width / 2, 172);

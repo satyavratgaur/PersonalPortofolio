@@ -4,6 +4,7 @@ import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
+import SoccerBall from './SoccerBall';
 import { ARCADE_STALL_ID, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
 import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
@@ -150,9 +151,10 @@ const Card = styled.div`
   &.details { width: min(92vw, 560px); }
   h2 {
     margin: 0;
-    font: 400 21px/1.3 ${DISPLAY};
+    font: 700 22px Georgia, 'Times New Roman', serif;
     color: #f4ead8;
   }
+  h2.display { font: 400 21px/1.3 ${DISPLAY}; }
   p { margin: 4px 0 0; color: #e8c9a0; font: italic 15px Georgia, serif; }
   ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
   li {
@@ -658,6 +660,7 @@ export default function GardenPage() {
             onSelectTwin={onSelectTwin}
           />
           <Walker state={state} />
+          <SoccerBall state={state} />
           <FollowCamera state={state} />
           {debug && <DebugProbe output={debugOutput} />}
         </Canvas>
@@ -715,7 +718,7 @@ export default function GardenPage() {
         <TwinChat messages={twinMessages} pending={twinPending} onSend={sendToTwin} inputRef={twinInput} />
       ) : nearZen ? (
         <Card key="zen">
-          <h2>The zen lawn</h2>
+          <h2 className="display">The zen lawn</h2>
           <p>Sit on the cushion, listen, and read one of four chants: the Gita, Psalm 23, the Heart Sutra, or simply strings.</p>
           <Action onClick={sitDown}>
             Sit a while{!touch && <kbd>Enter</kbd>}
@@ -723,7 +726,7 @@ export default function GardenPage() {
         </Card>
       ) : nearSocials ? (
         <Card key="socials">
-          <h2>Find me online</h2>
+          <h2 className="display">Find me online</h2>
           <Socials>
             {SOCIALS_BOARD.profiles.map((profile) => {
               const Icon = getIcon(profile.icon);

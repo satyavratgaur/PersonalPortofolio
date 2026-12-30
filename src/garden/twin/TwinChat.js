@@ -134,8 +134,8 @@ export default function TwinChat({ messages, pending, onSend, inputRef }) {
 
   return (
     <Card>
-      <div className="label">DIGITAL TWIN</div>
-      <h2>Meet my digital twin</h2>
+      <div className="label">COME SAY HELLO</div>
+      <h2>Satya&apos;s Digital Twin</h2>
       <p className="intro">Ask a question about my work, or just say hello.</p>
       <Log ref={log} aria-live="polite">
         {messages.map((m, i) => (

@@ -7,7 +7,6 @@ import SocialsBoard from './SocialsBoard';
 import { ArcadeCabinet } from './ArcadeStall';
 import ZenCorner from './zen/ZenCorner';
 import TwinPavilion from './twin/TwinPavilion';
-import { DISPLAY } from './fonts';
 
 // A small wooden pavilion per project, with a sign facing the path. When the
 // walker comes near, the stall's lantern brightens and its sign lifts.
@@ -41,11 +40,11 @@ const drawSign = (stall) => {
   const tagline = rest.join(' - ');
   ctx.textAlign = 'center';
   ctx.fillStyle = PAPER;
-  let size = 50;
-  ctx.font = `${size}px ${DISPLAY}`;
+  let size = 58;
+  ctx.font = `bold ${size}px Georgia, 'Times New Roman', serif`;
   while (ctx.measureText(name).width > w - 60 && size > 30) {
     size -= 2;
-    ctx.font = `${size}px ${DISPLAY}`;
+    ctx.font = `bold ${size}px Georgia, 'Times New Roman', serif`;
   }
   const lines = [];
   if (ctx.measureText(name).width > w - 60) {

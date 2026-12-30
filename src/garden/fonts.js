@@ -1,6 +1,7 @@
 // Shojumaru, a brush-style display face (SIL Open Font License, served by
-// Google Fonts from the link in index.html), for the garden's titles: the gate
-// plaque, the signs and the card headings. Body text stays in Muli.
+// Google Fonts from the link in index.html), for three places only: the zen lawn,
+// the "Find me online" board and Satya's Digital Twin. Everything else keeps
+// its own fonts.
 export const DISPLAY = "Shojumaru, Georgia, 'Times New Roman', serif";
 
 // The signs are drawn once into canvases, so the face has to be loaded first.

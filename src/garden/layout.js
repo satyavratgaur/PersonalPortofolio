@@ -245,6 +245,9 @@ const circles = [
   { x: 2.1, z: 18.6, r: 0.3 },
 ];
 
+// every round obstacle, for things that bounce off them (the soccer ball)
+export const COLLIDERS = circles;
+
 export const onBridge = (x, z) => Math.abs(x) <= BRIDGE.halfLength && Math.abs(z) <= BRIDGE.halfWidth;
 
 // Height of the walking surface: the bridge arches over the pond.

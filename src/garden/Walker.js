@@ -177,6 +177,7 @@ export default function Walker({ state }) {
       if (jumpY.current === 0) vy.current = 0;
     }
     const airborne = jumpY.current > 0;
+    s.jumpHeight = jumpY.current; // the ball reads it: you can hop over it
 
     // Sitting: once at the cushion (or if the walk there was blocked), settle
     // onto it facing the bonsai.
