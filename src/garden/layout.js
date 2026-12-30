@@ -258,17 +258,17 @@ const EXPERIENCE_AT = {
   },
   [deg(45)]: {
     id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'],
-    colors: { balloon: '#2f6fd0', board: '#fdf6e3', ink: '#8c1d40' }, emblem: 'asu', topper: 'pitchfork',
+    colors: { balloon: '#8c1d40', board: '#fdf6e3', ink: '#8c1d40' }, emblem: 'asu', topper: 'pitchfork',
     degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University'),
   },
   [deg(135)]: {
     id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'],
-    colors: { balloon: '#d43a2f', board: '#f6f7fb', ink: '#9e1f17' },
+    colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' },
     roles: rolesAt('Select Portfolio Servicing'),
   },
   [deg(225)]: {
     id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'],
-    colors: { balloon: '#2f8a5b', board: '#f3efe4', ink: '#1f5a3c' },
+    colors: { balloon: '#d43a2f', board: '#f6f7fb', ink: '#9e1f17' },
     degree: 'BS in ECE, 2017', roles: [],
   },
 };

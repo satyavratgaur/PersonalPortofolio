@@ -97,7 +97,7 @@ const emblemTexture = (kind) => {
     ctx.font = '900 104px Georgia, "Times New Roman", serif';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 12;
-    ctx.strokeStyle = '#5c1028';
+    ctx.strokeStyle = '#3d0a1a';
     ctx.strokeText('ASU', 0, 10);
     ctx.fillStyle = '#ffc627';
     ctx.fillText('ASU', 0, 10);
