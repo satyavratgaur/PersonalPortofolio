@@ -294,7 +294,7 @@ export default function ZenCorner({ near, onSelect }) {
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ZEN.x, 0.012, ZEN.z]}>
-        <circleGeometry args={[ZEN.r + 0.5, 48]} />
+        <circleGeometry args={[ZEN.grassEdge, 48]} />
         <meshStandardMaterial map={lawn} transparent depthWrite={false} roughness={1} />
       </mesh>
       <Tufts />

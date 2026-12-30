@@ -130,7 +130,9 @@ export const ZEN = {
   x: -14.6,
   z: -14.4,
   r: 4.1, // lawn radius
+  grassEdge: 4.6, // where the last of the grass fades into the sand
   bonsai: { x: -15.9, z: -15.7 },
+  bonsaiRadius: 0.72,
   // the cushion sits between the bonsai and the garden, facing the bonsai
   cushion: { x: -14.0, z: -13.8 },
   lanterns: [
@@ -338,7 +340,7 @@ const circles = [
     r: 0.3,
   })),
   // the bonsai on its stand, and the twin pavilion's six posts and core
-  { x: ZEN.bonsai.x, z: ZEN.bonsai.z, r: 0.72 },
+  { x: ZEN.bonsai.x, z: ZEN.bonsai.z, r: ZEN.bonsaiRadius },
   ...Array.from({ length: 6 }, (_, i) => {
     const a = TWIN.facing + Math.PI / 6 + (i * Math.PI) / 3;
     return { x: TWIN.x + Math.sin(a) * TWIN.r, z: TWIN.z + Math.cos(a) * TWIN.r, r: 0.18 };
@@ -388,10 +390,30 @@ export const POINTS_OF_INTEREST = [
   ...STALLS.map((st) => ({ id: st.id, x: st.x + Math.sin(st.facing) * 1.45, z: st.z + Math.cos(st.facing) * 1.45 })),
   // shorter reach, so its card doesn't cover the walking hint at the start
   { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
-  { id: ZEN.id, x: ZEN.cushion.x, z: ZEN.cushion.z, reach: 2.6 },
+  // the whole lawn and a step around it, so you can sit from any side of the grass
+  { id: ZEN.id, x: ZEN.x, z: ZEN.z, reach: ZEN.grassEdge + 0.7, zone: true },
   { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 3.0 },
   ...ROCK_GROUPS.map((g) => ({ id: g.id, x: g.x, z: g.z, reach: 3.6, zone: true })),
 ];
+
+// Where to walk first when the bonsai stands between the walker and the
+// cushion: a spot beside the tree, on the walker's side. Null if the way is clear.
+export const wayRoundBonsai = (from) => {
+  const { bonsai, cushion } = ZEN;
+  const clear = ZEN.bonsaiRadius + WALKER_RADIUS + 0.05;
+  const dx = cushion.x - from.x;
+  const dz = cushion.z - from.z;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq === 0) return null;
+  const t = Math.max(0, Math.min(1, ((bonsai.x - from.x) * dx + (bonsai.z - from.z) * dz) / lenSq));
+  if (Math.hypot(from.x + dx * t - bonsai.x, from.z + dz * t - bonsai.z) >= clear) return null;
+  // sideways from the line between tree and cushion
+  const d = Math.hypot(cushion.x - bonsai.x, cushion.z - bonsai.z);
+  const sx = (cushion.z - bonsai.z) / d;
+  const sz = -(cushion.x - bonsai.x) / d;
+  const side = (from.x - bonsai.x) * sx + (from.z - bonsai.z) * sz >= 0 ? 1 : -1;
+  return { x: bonsai.x + sx * side * 1.4, z: bonsai.z + sz * side * 1.4 };
+};
 
 // The Car Lanes stall holds a playable cabinet instead of a counter.
 export const ARCADE_STALL_ID = 'carLanes';

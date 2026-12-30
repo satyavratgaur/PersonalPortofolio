@@ -7,7 +7,7 @@ import Stalls from './Stalls';
 import SoccerBall from './SoccerBall';
 import Goal from './Goal';
 import ExperienceStones from './ExperienceStones';
-import { ARCADE_STALL_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
+import { ARCADE_STALL_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN, wayRoundBonsai } from './layout';
 import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
 import { CHANTS } from './zen/chants';
@@ -468,7 +468,10 @@ export default function GardenPage() {
   // ---- the zen lawn ----
   const sitDown = useCallback(() => {
     const s = state.current;
-    s.target = { x: ZEN.cushion.x, z: ZEN.cushion.z };
+    const cushion = { x: ZEN.cushion.x, z: ZEN.cushion.z };
+    const detour = wayRoundBonsai(s.position);
+    s.target = detour || cushion;
+    s.nextTarget = detour ? cushion : null;
     s.focus = { x: ZEN.bonsai.x, z: ZEN.bonsai.z };
     zen.play(chantId); // inside the key press or click, so the browser allows audio
     switchMode('sit');
@@ -479,6 +482,7 @@ export default function GardenPage() {
     zen.stop();
     const s = state.current;
     s.target = null;
+    s.nextTarget = null;
     s.focus = null;
     s.camYaw = FROM_ZEN_YAW;
     switchMode('walk');

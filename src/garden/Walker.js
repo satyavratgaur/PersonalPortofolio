@@ -129,7 +129,8 @@ export default function Walker({ state }) {
       dx = s.target.x - pos.x;
       dz = s.target.z - pos.z;
       if (Math.hypot(dx, dz) < ARRIVE_DISTANCE) {
-        s.target = null;
+        s.target = s.nextTarget || null; // a detour goes on to its second leg
+        s.nextTarget = null;
         dx = dz = 0;
       }
     }
@@ -153,7 +154,8 @@ export default function Walker({ state }) {
           stuckFor.current = 0;
         } else stuckFor.current += delta;
         if (stuckFor.current > 0.5) {
-          s.target = null;
+          s.target = s.nextTarget || null;
+          s.nextTarget = null;
           stuckFor.current = 0;
         }
       }
