@@ -4,9 +4,7 @@ import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import ArcadeScene from './ArcadeScene';
 import { createCarLanes } from './carLanes/carLanes';
 
-// The scene manager. Phase 1 only has the arcade; the garden arrives in
-// Phase 2 as a second scene behind the same switch.
-export const SCENES = { ARCADE: 'ARCADE' };
+import { SCENES } from '../scenes';
 
 const KEY_ACTIONS = {
   ArrowLeft: 'left',
@@ -117,7 +115,7 @@ const Loading = styled.div`
 const isTouchDevice = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 export default function ArcadePage() {
-  const [scene] = useState(SCENES.ARCADE);
+  const [scene] = useState('ARCADE');
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [ready, setReady] = useState(false);
@@ -200,7 +198,7 @@ export default function ArcadePage() {
   return (
     <Stage onPointerDown={onPointerDown} onPointerUp={onPointerUp} onClick={onClick}>
       <FullScreen />
-      {scene === SCENES.ARCADE && (
+      {scene === 'ARCADE' && (
         <Canvas
           dpr={[1, 1.75]}
           camera={{ fov: 45, near: 0.05, far: 30, position: [0.9, 1.65, 3.6] }}
@@ -209,6 +207,10 @@ export default function ArcadePage() {
             setReady(true);
             // lets the load budget (5s) be checked in the field and in tests
             requestAnimationFrame(() => performance.mark('arcade-first-frame'));
+            // While the visitor plays, quietly fetch the garden so the Phase 3
+            // exit from the cabinet lands in a scene that's already loaded.
+            const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+            idle(() => SCENES.GARDEN.load());
           }}
         >
           <ArcadeScene game={game} active={playing} onSelect={playing ? undefined : enter} />

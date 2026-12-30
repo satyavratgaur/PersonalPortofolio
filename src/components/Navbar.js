@@ -44,6 +44,8 @@ const StyledLogo = styled(Logo)`
 `;
 
 const LinkContainer = styled(ScrollLink)`
+  text-decoration: none;
+  cursor: pointer;
   /* padding: 10px; */
   display: flex;
   align-items: center;
@@ -108,20 +110,16 @@ const Navbar = ({ contentConfig, toggle }) => {
             }
           `;
           return (
+            // External items (Blog → Substack) are one real link, icon included;
+            // section items scroll the page.
             <LinkContainer
-              activeClass='active'
-              to={item.link}
-              spy={true}
-              smooth={true}
-              offset={-70}
-              duration={500}
+              key={item.title}
+              {...(item.isExternal
+                ? { as: 'a', href: item.link, target: '_blank', rel: 'noopener noreferrer' }
+                : { activeClass: 'active', to: item.link, spy: true, smooth: true, offset: -70, duration: 500 })}
             >
               <StyledLinkIcon fill={initialGray} width={20} height={20} />
-              <Link
-                href={item.link}
-                key={item.title}
-                target={item.isExternal ? '_blank' : ''}
-              >
+              <Link as='span'>
                 {item.title}
                 {item.isExternal ? <StyledExternalLink /> : ' '}
               </Link>
