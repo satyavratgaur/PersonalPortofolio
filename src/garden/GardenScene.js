@@ -12,6 +12,7 @@ import {
   TREES,
 } from './layout';
 import { distanceToSegment, walkerHead, withInstanceOpacity } from './occlusion';
+import { DISPLAY } from './fonts';
 
 // The garden at dusk, built from low-poly shapes in code. Anything repeated
 // (stones, fence posts, rocks, trees, lanterns) is one InstancedMesh, so the
@@ -233,7 +234,7 @@ function Torii() {
       ctx.strokeRect(10, 10, w - 20, h - 20);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f4ead8';
-      ctx.font = 'italic 64px Georgia, "Times New Roman", serif';
+      ctx.font = `52px ${DISPLAY}`;
       ctx.fillText('\u201cThe world is its own magic.\u201d', w / 2, 112);
       ctx.fillStyle = '#e0b36a';
       ctx.font = '700 38px Muli, Arial, sans-serif';

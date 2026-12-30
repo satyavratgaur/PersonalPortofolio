@@ -1,6 +1,7 @@
 import React from 'react';
 import styled, { keyframes } from 'styled-components';
 import { CHANTS } from './chants';
+import { DISPLAY } from '../fonts';
 
 // The reading panel shown while you sit on the zen lawn: four chants to switch
 // between, the selected one's text, and what's playing. On a desktop it sits
@@ -72,7 +73,7 @@ const Reading = styled.div`
   touch-action: pan-y;
   h2 {
     margin: 0;
-    font: 700 24px/1.2 Georgia, 'Times New Roman', serif;
+    font: 400 23px/1.25 ${DISPLAY};
     color: #f4ead8;
   }
   small {

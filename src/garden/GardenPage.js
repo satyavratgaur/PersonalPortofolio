@@ -12,6 +12,10 @@ import { createZenAudio } from './zen/zenAudio';
 import ChantPanel from './zen/ChantPanel';
 import TwinChat from './twin/TwinChat';
 import { askTwin } from './twin/askTwin';
+import { DISPLAY, displayFontReady } from './fonts';
+
+// start fetching the sign font as soon as this page's code arrives
+const fontLoading = displayFontReady();
 
 // Small copies of the project pictures, made for the garden's cards (the
 // originals run up to 4.5 MB; these are 10 to 60 KB). Clicking one opens the
@@ -146,7 +150,7 @@ const Card = styled.div`
   &.details { width: min(92vw, 560px); }
   h2 {
     margin: 0;
-    font: 700 22px Georgia, 'Times New Roman', serif;
+    font: 400 21px/1.3 ${DISPLAY};
     color: #f4ead8;
   }
   p { margin: 4px 0 0; color: #e8c9a0; font: italic 15px Georgia, serif; }
@@ -331,6 +335,14 @@ const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAR
 
 export default function GardenPage() {
   const [ready, setReady] = useState(false);
+  const [fontReady, setFontReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fontLoading.then(() => live && setFontReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [near, setNear] = useState(null);
   // the details view of a project with no live link (Enter, or "Read more")
   const [details, setDetails] = useState(false);
@@ -624,30 +636,32 @@ export default function GardenPage() {
   return (
     <Stage>
       <FullScreen />
-      <Canvas
-        dpr={[1, 1.75]}
-        camera={{ fov: 50, near: 0.1, far: 200, position: [SPAWN.x, 22, SPAWN.z + 22] }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-        onCreated={() => {
-          setReady(true);
-          requestAnimationFrame(() => performance.mark('garden-first-frame'));
-        }}
-      >
-        <GardenScene onGroundPointer={onGroundPointer} />
-        <Stalls
-          state={state}
-          game={game}
-          mode={mode}
-          onNearChange={setNear}
-          onSelect={onSelectStall}
-          onSelectSocials={onSelectSocials}
-          onSelectZen={onSelectZen}
-          onSelectTwin={onSelectTwin}
-        />
-        <Walker state={state} />
-        <FollowCamera state={state} />
-        {debug && <DebugProbe output={debugOutput} />}
-      </Canvas>
+      {fontReady && (
+        <Canvas
+          dpr={[1, 1.75]}
+          camera={{ fov: 50, near: 0.1, far: 200, position: [SPAWN.x, 22, SPAWN.z + 22] }}
+          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          onCreated={() => {
+            setReady(true);
+            requestAnimationFrame(() => performance.mark('garden-first-frame'));
+          }}
+        >
+          <GardenScene onGroundPointer={onGroundPointer} />
+          <Stalls
+            state={state}
+            game={game}
+            mode={mode}
+            onNearChange={setNear}
+            onSelect={onSelectStall}
+            onSelectSocials={onSelectSocials}
+            onSelectZen={onSelectZen}
+            onSelectTwin={onSelectTwin}
+          />
+          <Walker state={state} />
+          <FollowCamera state={state} />
+          {debug && <DebugProbe output={debugOutput} />}
+        </Canvas>
+      )}
       <Loading style={{ opacity: ready ? 0 : 1 }}>Opening the garden gate…</Loading>
 
       <TopBar>

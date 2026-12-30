@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { SOCIALS_BOARD } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
+import { DISPLAY } from './fonts';
 
 // An ema board, the wooden plaque board found at shrines, with one plaque per
 // social profile: a band in the network's colour with its name, and the
@@ -77,7 +78,7 @@ const drawHeader = () => {
   ctx.fillStyle = WOOD_DARK;
   ctx.fillRect(0, 0, 512, 96);
   ctx.fillStyle = '#f4ead8';
-  ctx.font = `bold 50px Georgia, 'Times New Roman', serif`;
+  ctx.font = `42px ${DISPLAY}`;
   ctx.textAlign = 'center';
   ctx.fillText('Find me online', 256, 64);
   const tex = new THREE.CanvasTexture(c);

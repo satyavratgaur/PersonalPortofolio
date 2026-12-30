@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { TWIN } from '../layout';
 import { distanceToSegment, walkerHead } from '../occlusion';
+import { DISPLAY } from '../fonts';
 
 // "Meet my digital twin": a hexagonal pavilion in the far north-east corner
 // with a slowly turning, glowing core on a stone plinth. Standing at its open
@@ -29,7 +30,7 @@ const signTexture = () => {
   ctx.font = '600 24px Arial, sans-serif';
   ctx.fillText('DIGITAL TWIN', c.width / 2, 58);
   ctx.fillStyle = '#f4ead8';
-  ctx.font = 'bold 58px Georgia, "Times New Roman", serif';
+  ctx.font = `46px ${DISPLAY}`;
   ctx.fillText('Meet my digital twin', c.width / 2, 132);
   ctx.fillStyle = '#c9bfe8';
   ctx.font = 'italic 24px Georgia, "Times New Roman", serif';

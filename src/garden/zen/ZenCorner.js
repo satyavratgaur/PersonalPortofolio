@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { ZEN } from '../layout';
+import { DISPLAY } from '../fonts';
 
 // The zen lawn in the far north-west corner: a round patch of green grass in
 // the raked sand, one bonsai on a stone stand, an incense stick, and a
@@ -256,7 +257,7 @@ function Plaque() {
         ctx.font = '600 26px Arial, sans-serif';
         ctx.fillText('ZEN LAWN', w / 2, 70);
         ctx.fillStyle = '#f4ead8';
-        ctx.font = 'bold 62px Georgia, "Times New Roman", serif';
+        ctx.font = `52px ${DISPLAY}`;
         ctx.fillText('Sit a while', w / 2, 146);
         ctx.fillStyle = '#e8c9a0';
         ctx.font = 'italic 26px Georgia, "Times New Roman", serif';

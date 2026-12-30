@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import styled, { keyframes } from 'styled-components';
+import { DISPLAY } from '../fonts';
 
 // The chat shown at the twin pavilion's open front. Messages are kept by the
 // page, so walking away and back picks the conversation up where it was.
@@ -28,7 +29,7 @@ const Card = styled.div`
   }
   h2 {
     margin: 4px 0 0;
-    font: 700 22px Georgia, 'Times New Roman', serif;
+    font: 400 21px/1.3 ${DISPLAY};
     color: #f4ead8;
   }
   .intro {
