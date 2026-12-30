@@ -65,6 +65,8 @@ const SideNavBarMenu = styled.ul`
 `;
 
 const SideNavBarLinkContainer = styled(LinkS)`
+  text-decoration: none;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -102,12 +104,15 @@ const SideNavBar = ({ content, open, toggle }) => {
               }
             `;
             return (
-              <SideNavBarLinkContainer onClick={toggle} to={item.link}>
+              <SideNavBarLinkContainer
+                key={item.title}
+                onClick={toggle}
+                {...(item.isExternal
+                  ? { as: 'a', href: item.link, target: '_blank', rel: 'noopener noreferrer' }
+                  : { to: item.link })}
+              >
                 <StyledLinkIcon fill={initialGray} width={20} height={20} />
-                <SideNavBarLink
-                  key={item.title}
-                  target={item.isExternal ? '_blank' : ''}
-                >
+                <SideNavBarLink as='span'>
                   {item.title}
                   {item.isExternal ? <StyledExternalLink /> : ' '}
                 </SideNavBarLink>
