@@ -74,6 +74,13 @@ export const STALLS = projects.map((project, i) => {
     title: project.headline,
     technologies: project.technologies.map((t) => t.stack),
     link: project.projectDescription && project.projectDescription.Link,
+    // what the project is: its write-up, and its picture when it has its own
+    // (Logo.png is the site logo, standing in for the newer projects)
+    paragraphs: ((project.projectDescription && project.projectDescription.content) || []).map((c) => c.para),
+    image:
+      project.projectDescription && project.projectDescription.imageURL !== 'Logo.png'
+        ? project.projectDescription.imageURL
+        : null,
     x,
     z,
     facing,
@@ -115,15 +122,15 @@ export const SOCIALS_BOARD = {
 // and opens the chants.
 export const ZEN = {
   id: 'zen',
-  x: -14.4,
-  z: -14.2,
-  r: 3.3, // lawn radius
-  bonsai: { x: -15.5, z: -15.3 },
+  x: -14.6,
+  z: -14.4,
+  r: 4.1, // lawn radius
+  bonsai: { x: -15.9, z: -15.7 },
   // the cushion sits between the bonsai and the garden, facing the bonsai
-  cushion: { x: -13.9, z: -13.7 },
+  cushion: { x: -14.0, z: -13.8 },
   lanterns: [
-    { x: -16.9, z: -12.6 },
-    { x: -12.8, z: -16.9 },
+    { x: -17.8, z: -12.0 },
+    { x: -12.2, z: -17.8 },
   ],
 };
 
@@ -131,13 +138,13 @@ export const ZEN = {
 // zen lawn, with a glowing core: "Meet my digital twin".
 export const TWIN = {
   id: 'twin',
-  x: 14.6,
-  z: -14.4,
-  r: 1.9, // pavilion radius, posts sit on this circle
-  front: { x: 12.9, z: -12.7 }, // where you stand to talk, toward the loop
+  x: 14.8,
+  z: -14.6,
+  r: 2.5, // pavilion radius, posts sit on this circle
+  front: { x: 12.5, z: -12.3 }, // where you stand to talk, toward the loop
   lanterns: [
-    { x: 16.9, z: -12.3 },
-    { x: 12.5, z: -16.9 },
+    { x: 17.6, z: -11.6 },
+    { x: 11.8, z: -17.6 },
   ],
 };
 TWIN.facing = Math.atan2(TWIN.front.x - TWIN.x, TWIN.front.z - TWIN.z);
@@ -175,7 +182,13 @@ for (let i = 0; i < STALLS.length - 1; i++) {
     s: 0.9 + rand() * 0.35,
   });
 }
-// the two far corners hold the zen lawn and the twin pavilion instead
+// The two trees in front of the zen lawn and the twin pavilion blocked the
+// view walking up to them: they stand behind each, in the far corner, instead.
+const BEHIND = { [-1]: { x: -18.1, z: -18.0 }, [1]: { x: 18.1, z: -18.0 } };
+trees.forEach((t) => {
+  if (t.z < -5 && Math.abs(t.x) > 10) Object.assign(t, BEHIND[Math.sign(t.x)]);
+});
+// the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
 
@@ -221,7 +234,7 @@ const circles = [
     r: 0.3,
   })),
   // the bonsai on its stand, and the twin pavilion's six posts and core
-  { x: ZEN.bonsai.x, z: ZEN.bonsai.z, r: 0.6 },
+  { x: ZEN.bonsai.x, z: ZEN.bonsai.z, r: 0.72 },
   ...Array.from({ length: 6 }, (_, i) => {
     const a = TWIN.facing + Math.PI / 6 + (i * Math.PI) / 3;
     return { x: TWIN.x + Math.sin(a) * TWIN.r, z: TWIN.z + Math.cos(a) * TWIN.r, r: 0.18 };
@@ -260,7 +273,7 @@ export const POINTS_OF_INTEREST = [
   // shorter reach, so its card doesn't cover the walking hint at the start
   { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
   { id: ZEN.id, x: ZEN.cushion.x, z: ZEN.cushion.z, reach: 2.6 },
-  { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 2.8 },
+  { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 3.0 },
 ];
 
 // The Car Lanes stall holds a playable cabinet instead of a counter.

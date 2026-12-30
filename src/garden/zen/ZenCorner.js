@@ -63,7 +63,7 @@ function Tufts() {
   const tufts = useMemo(() => {
     const rand = seeded(7);
     const out = [];
-    while (out.length < 240) {
+    while (out.length < 380) {
       const a = rand() * Math.PI * 2;
       const r = Math.sqrt(rand()) * (ZEN.r - 0.25);
       const x = ZEN.x + Math.sin(a) * r;
@@ -132,6 +132,7 @@ function Bonsai({ onSelect }) {
     <group
       position={[ZEN.bonsai.x, 0, ZEN.bonsai.z]}
       rotation={[0, Math.atan2(ZEN.cushion.x - ZEN.bonsai.x, ZEN.cushion.z - ZEN.bonsai.z), 0]}
+      scale={1.2}
       onPointerDown={handle}
       onPointerOver={() => (document.body.style.cursor = 'pointer')}
       onPointerOut={() => (document.body.style.cursor = 'auto')}

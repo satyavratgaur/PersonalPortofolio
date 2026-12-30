@@ -5,13 +5,27 @@ import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
 import { ARCADE_STALL_ID, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
-import { getIcon } from '../assets';
+import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
 import { CHANTS } from './zen/chants';
 import { createZenAudio } from './zen/zenAudio';
 import ChantPanel from './zen/ChantPanel';
 import TwinChat from './twin/TwinChat';
 import { askTwin } from './twin/askTwin';
+
+// Small copies of the project pictures, made for the garden's cards (the
+// originals run up to 4.5 MB; these are 10 to 60 KB). Clicking one opens the
+// original.
+const projectThumbs = import.meta.glob('./projects/*.webp', { eager: true, import: 'default' });
+const thumbFor = (image) => image && projectThumbs[`./projects/${image.replace(/\.\w+$/, '')}.webp`];
+const hostOf = (link) => {
+  try {
+    return new URL(link).host.replace(/^www\./, '');
+  } catch (e) {
+    return link;
+  }
+};
+const openInNewTab = (link) => window.open(link, '_blank', 'noopener,noreferrer');
 
 const KEYS = {
   ArrowUp: 'up',
@@ -127,6 +141,9 @@ const Card = styled.div`
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(8px);
   animation: ${rise} 260ms ease-out;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  &.details { width: min(92vw, 560px); }
   h2 {
     margin: 0;
     font: 700 22px Georgia, 'Times New Roman', serif;
@@ -141,14 +158,40 @@ const Card = styled.div`
     border-radius: 999px;
     padding: 3px 10px;
   }
-  a {
+  > a, .row > a:not(.action) {
     display: inline-block;
     margin-top: 14px;
     color: #ffb85c;
     font: 700 14px 'Muli', sans-serif;
     text-decoration: none;
   }
-  a:hover { text-decoration: underline; }
+  > a:hover, .row > a:not(.action):hover { text-decoration: underline; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; }
+  .summary {
+    margin: 10px 0 0;
+    font: 400 14px/1.5 'Muli', sans-serif;
+    font-style: normal;
+    color: #f4ead8;
+  }
+  .summary.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .summary + .summary { margin-top: 8px; }
+`;
+
+// A project's picture at the top of its card: a strip while walking past,
+// the whole picture in the details view.
+const Thumb = styled.a`
+  display: block;
+  margin: -6px -8px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  img { display: block; width: 100%; height: 110px; object-fit: cover; object-position: top; }
+  &.whole img { height: auto; max-height: 42vh; object-fit: contain; }
 `;
 
 // The socials card's links: icon, network and handle, in a two-column grid.
@@ -190,6 +233,7 @@ const Action = styled.button`
   color: #2a1d16;
   font: 800 14px 'Muli', sans-serif;
   cursor: pointer;
+  text-decoration: none;
   &:hover { background: #ffc77d; }
   kbd { font: 700 11px 'Muli', sans-serif; opacity: 0.65; }
 `;
@@ -288,6 +332,9 @@ const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAR
 export default function GardenPage() {
   const [ready, setReady] = useState(false);
   const [near, setNear] = useState(null);
+  // the details view of a project with no live link (Enter, or "Read more")
+  const [details, setDetails] = useState(false);
+  useEffect(() => setDetails(false), [near]);
   const [hasMoved, setHasMoved] = useState(false);
   // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
   const [mode, setMode] = useState('walk');
@@ -444,7 +491,18 @@ export default function GardenPage() {
         } else if (at === TWIN.id && twinInput.current) {
           e.preventDefault();
           twinInput.current.focus();
+        } else {
+          // a project stall: open the live project, or read about it here
+          const stall = STALLS.find((st) => st.id === at);
+          if (!stall) return;
+          e.preventDefault();
+          if (stall.link) openInNewTab(stall.link);
+          else setDetails((d) => !d);
         }
+        return;
+      }
+      if (e.key === 'Escape') {
+        setDetails(false);
         return;
       }
       if (e.key === ' ') {
@@ -670,27 +728,54 @@ export default function GardenPage() {
           </Socials>
         </Card>
       ) : nearStall ? (
-        <Card key={nearStall.id}>
+        <Card key={nearStall.id} className={details ? 'details' : undefined}>
+          {thumbFor(nearStall.image) && (
+            <Thumb
+              className={details ? 'whole' : undefined}
+              href={images[nearStall.image]}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the full picture"
+            >
+              <img src={thumbFor(nearStall.image)} alt={`${name}: a picture of the project`} />
+            </Thumb>
+          )}
           <h2>{name}</h2>
           {rest.length > 0 && <p>{rest.join(' - ')}</p>}
+          {(details ? nearStall.paragraphs : nearStall.paragraphs.slice(0, 1)).map((para) => (
+            <p key={para} className={details ? 'summary' : 'summary clamped'}>
+              {para}
+            </p>
+          ))}
           <ul>
             {nearStall.technologies.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
-          {nearArcade && (
-            <Action onClick={startPlaying}>
-              Play {name}
-              {!touch && <kbd>Enter</kbd>}
-            </Action>
-          )}
-          {nearStall.link ? (
-            <a href={nearStall.link} target="_blank" rel="noopener noreferrer">
-              Visit {name} ↗
-            </a>
-          ) : (
-            <a href="/">Read more on the classic portfolio →</a>
-          )}
+          <div className="row">
+            {nearArcade ? (
+              <>
+                <Action onClick={startPlaying}>
+                  Play {name}
+                  {!touch && <kbd>Enter</kbd>}
+                </Action>
+                {nearStall.link && (
+                  <a href={nearStall.link} target="_blank" rel="noopener noreferrer">
+                    Play it full-size ↗
+                  </a>
+                )}
+              </>
+            ) : nearStall.link ? (
+              <Action as="a" className="action" href={nearStall.link} target="_blank" rel="noopener noreferrer">
+                Open {hostOf(nearStall.link)} ↗{!touch && <kbd>Enter</kbd>}
+              </Action>
+            ) : (
+              <Action onClick={() => setDetails((d) => !d)}>
+                {details ? 'Show less' : 'Read more'}
+                {!touch && <kbd>{details ? 'Esc' : 'Enter'}</kbd>}
+              </Action>
+            )}
+          </div>
         </Card>
       ) : (
         ready && (

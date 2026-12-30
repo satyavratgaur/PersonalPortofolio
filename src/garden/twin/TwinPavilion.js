@@ -47,7 +47,7 @@ export default function TwinPavilion({ near, onSelect }) {
   const roof = useRef();
   const texture = useMemo(signTexture, []);
   useEffect(() => () => texture.dispose(), [texture]);
-  const roofCenter = useMemo(() => new THREE.Vector3(TWIN.x, 3, TWIN.z), []);
+  const roofCenter = useMemo(() => new THREE.Vector3(TWIN.x, 3.4, TWIN.z), []);
 
   useFrame(({ clock, camera }, delta) => {
     const t = clock.elapsedTime;
@@ -100,22 +100,22 @@ export default function TwinPavilion({ near, onSelect }) {
         <meshStandardMaterial color={STONE} roughness={0.95} flatShading />
       </mesh>
       {posts.map(([x, z]) => (
-        <mesh key={`${x}${z}`} position={[x, 1.35, z]}>
-          <cylinderGeometry args={[0.08, 0.09, 2.5, 6]} />
+        <mesh key={`${x}${z}`} position={[x, 1.55, z]}>
+          <cylinderGeometry args={[0.09, 0.1, 2.9, 6]} />
           <meshStandardMaterial color={POST} roughness={0.85} />
         </mesh>
       ))}
       {/* roof, fading when it stands between the camera and you */}
-      <mesh ref={roof} position={[0, 3.05, 0]} rotation={[0, Math.PI / 6, 0]} scale={[1, 0.6, 1]}>
+      <mesh ref={roof} position={[0, 3.45, 0]} rotation={[0, Math.PI / 6, 0]} scale={[1, 0.6, 1]}>
         <coneGeometry args={[TWIN.r + 0.75, 1.6, 6]} />
         <meshStandardMaterial color={ROOF} roughness={0.75} flatShading transparent />
       </mesh>
-      <mesh position={[0, 3.62, 0]}>
+      <mesh position={[0, 4.02, 0]}>
         <sphereGeometry args={[0.1, 10, 8]} />
         <meshBasicMaterial color={CORE} toneMapped={false} />
       </mesh>
       {/* the sign, hung under the eave over the open front */}
-      <group position={[0, 2.35, front + 0.02]}>
+      <group position={[0, 2.75, front + 0.02]}>
         <mesh position={[0, 0, -0.03]}>
           <boxGeometry args={[1.66, 0.54, 0.04]} />
           <meshStandardMaterial color={POST} roughness={0.9} />
@@ -134,7 +134,7 @@ export default function TwinPavilion({ near, onSelect }) {
         <cylinderGeometry args={[0.42, 0.36, 0.06, 8]} />
         <meshStandardMaterial color="#6f6a64" roughness={0.9} flatShading />
       </mesh>
-      <group ref={core} position={[0, 1.62, 0]}>
+      <group ref={core} position={[0, 1.62, 0]} scale={1.25}>
         <mesh>
           <icosahedronGeometry args={[0.32, 1]} />
           <meshStandardMaterial
@@ -153,7 +153,7 @@ export default function TwinPavilion({ near, onSelect }) {
         </mesh>
       </group>
       <mesh ref={ring} position={[0, 1.62, 0]} rotation={[Math.PI / 2.3, 0, 0]}>
-        <torusGeometry args={[0.58, 0.012, 6, 48]} />
+        <torusGeometry args={[0.72, 0.014, 6, 48]} />
         <meshBasicMaterial color={CORE} toneMapped={false} />
       </mesh>
     </group>

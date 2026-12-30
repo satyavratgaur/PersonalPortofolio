@@ -196,7 +196,7 @@ function Stall({ stall, near, onSelect, children }) {
         <meshBasicMaterial color={GLOW} transparent opacity={0.55} toneMapped={false} />
       </mesh>
       {/* sign on two posts at the front edge, facing the path */}
-      <group position={arcade ? [1.75, 0, 1.25] : [0, 0, 1.45]} rotation={[0, arcade ? -0.35 : 0, 0]} scale={arcade ? 0.72 : 1}>
+      <group position={arcade ? [-1.75, 0, 1.25] : [0, 0, 1.45]} rotation={[0, arcade ? 0.35 : 0, 0]} scale={arcade ? 0.72 : 1}>
         {[-0.75, 0.75].map((x) => (
           <mesh key={x} position={[x, 0.7, -0.02]}>
             <boxGeometry args={[0.07, 1.4, 0.07]} />
