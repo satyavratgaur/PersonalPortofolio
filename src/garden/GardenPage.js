@@ -721,7 +721,7 @@ export default function GardenPage() {
           <Walker state={state} />
           <SoccerBall state={state} onGoal={celebrate} />
           <Goal />
-          <ExperienceStones onSelect={onSelectExperience} />
+          <ExperienceStones state={state} onSelect={onSelectExperience} />
           <FollowCamera state={state} />
           {debug && <DebugProbe output={debugOutput} />}
         </Canvas>

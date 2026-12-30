@@ -251,8 +251,8 @@ const yearsOf = (durations) => {
   return start === end ? `${start}` : `${start} \u2013 ${end}`;
 };
 const EXPERIENCE_AT = {
-  [deg(315)]: { id: 'exp-mgm', kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'], roles: rolesAt('MGM Resorts International') },
-  [deg(45)]: { id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'], roles: rolesAt('Select Portfolio Servicing') },
+  [deg(315)]: { id: 'exp-mgm', marker: 'balloon', colors: { balloon: '#d4a943', board: '#1b1712', ink: '#e2bf62' }, kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'], roles: rolesAt('MGM Resorts International') },
+  [deg(45)]: { id: 'exp-sps', marker: 'balloon', colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' }, kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'], roles: rolesAt('Select Portfolio Servicing') },
   [deg(135)]: { id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'], degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University') },
   [deg(225)]: { id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'], degree: 'BS in ECE, 2017', roles: [] },
 };
@@ -323,7 +323,7 @@ const circles = [
   }),
   { x: TWIN.x, z: TWIN.z, r: 0.7 },
   // experience tablets
-  ...ROCK_GROUPS.map((g) => ({ x: g.tablet.x, z: g.tablet.z, r: 0.42 })),
+  ...ROCK_GROUPS.filter((g) => g.marker !== 'balloon').map((g) => ({ x: g.tablet.x, z: g.tablet.z, r: 0.42 })),
   // the goal: posts, and the net's back and sides as a chain of small circles
   ...[-1, 1].map((side) => ({ ...GOAL.toWorld((side * GOAL.width) / 2, 0), r: 0.08 })),
   ...Array.from({ length: 13 }, (_, i) => ({ ...GOAL.toWorld(-GOAL.width / 2 + (i * GOAL.width) / 12, -GOAL.depth), r: 0.1, soft: true })),

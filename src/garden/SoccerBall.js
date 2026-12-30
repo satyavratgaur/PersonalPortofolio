@@ -10,7 +10,7 @@ import { BRIDGE, COLLIDERS, GOAL, POND, WALKER_RADIUS, WALK_LIMIT, groundHeight,
 
 const R = 0.2;
 const START = { x: 2.3, z: 13.2 };
-const FRICTION = 1.6; // per second, while rolling
+const FRICTION = 2.4; // per second, while rolling
 const BOUNCE = 0.55; // speed kept off an obstacle
 const GRAVITY = 14;
 const LIMIT = WALK_LIMIT + 0.3;
@@ -81,10 +81,10 @@ export default function SoccerBall({ state, onGoal }) {
       p.z = w.z + nz * reach;
       const toward = wvx * nx + wvz * nz; // how fast the walker moves into it
       if (toward > 0.3) {
-        const kick = Math.min(8, 1.8 + toward * 1.3);
-        p.vx = nx * kick + wvx * 0.25;
-        p.vz = nz * kick + wvz * 0.25;
-        if (toward > 2.5 && p.y < 0.01) p.vy = 1.6 + Math.random() * 1.2; // a lofted kick
+        // a dribble: just enough to roll a stride or two ahead of you
+        const kick = Math.min(4.6, 1.0 + toward * 0.95);
+        p.vx = nx * kick + wvx * 0.1;
+        p.vz = nz * kick + wvz * 0.1;
       } else {
         // a nudge: just don't let it pass through the walker
         const vn = p.vx * nx + p.vz * nz;
