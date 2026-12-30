@@ -266,8 +266,8 @@ function Plaque() {
   useEffect(disposeAll(texture), [texture]);
   // at the lawn's edge, beside where the path arrives, turned toward the path
   const toPath = Math.atan2(ZEN.cushion.x - ZEN.x, ZEN.cushion.z - ZEN.z);
-  const x = ZEN.x + Math.sin(toPath + 0.55) * (ZEN.r - 0.1);
-  const z = ZEN.z + Math.cos(toPath + 0.55) * (ZEN.r - 0.1);
+  const x = ZEN.x + Math.sin(toPath - 0.6) * (ZEN.r - 0.1);
+  const z = ZEN.z + Math.cos(toPath - 0.6) * (ZEN.r - 0.1);
   return (
     <group position={[x, 0, z]} rotation={[0, toPath, 0]}>
       <mesh position={[0, 0.45, -0.03]}>
