@@ -230,10 +230,10 @@ export const ROCK_GROUPS = [deg(45), deg(135), deg(225), deg(315)].map((theta) =
 
 // ---- experience: one rock group each --------------------------------------
 
-// Each rock group in the sand tells part of my story, with a carved stone
-// tablet facing the path. From the gate: MGM on the near left, Select
-// Portfolio Servicing on the near right, Arizona State University far right,
-// Thapar University far left. Roles come from portfolioContentConfig; the
+// Each rock group in the sand tells part of my story, with a balloon that
+// rises over it as you come near. From the gate: MGM on the near left,
+// Arizona State University on the near right, Select Portfolio Servicing far
+// right, Thapar University far left. Roles come from portfolioContentConfig; the
 // degrees from the classic portfolio's sidebar.
 const rolesAt = (org) =>
   config.mainContent.experience
@@ -251,10 +251,26 @@ const yearsOf = (durations) => {
   return start === end ? `${start}` : `${start} \u2013 ${end}`;
 };
 const EXPERIENCE_AT = {
-  [deg(315)]: { id: 'exp-mgm', marker: 'balloon', colors: { balloon: '#d4a943', board: '#1b1712', ink: '#e2bf62' }, kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'], roles: rolesAt('MGM Resorts International') },
-  [deg(45)]: { id: 'exp-sps', marker: 'balloon', colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' }, kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'], roles: rolesAt('Select Portfolio Servicing') },
-  [deg(135)]: { id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'], degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University') },
-  [deg(225)]: { id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'], degree: 'BS in ECE, 2017', roles: [] },
+  [deg(315)]: {
+    id: 'exp-mgm', kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'],
+    colors: { balloon: '#d4a943', board: '#1b1712', ink: '#e2bf62' }, emblem: 'lion',
+    roles: rolesAt('MGM Resorts International'),
+  },
+  [deg(45)]: {
+    id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'],
+    colors: { balloon: '#2f6fd0', board: '#fdf6e3', ink: '#8c1d40' }, emblem: 'asu', topper: 'pitchfork',
+    degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University'),
+  },
+  [deg(135)]: {
+    id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'],
+    colors: { balloon: '#d43a2f', board: '#f6f7fb', ink: '#9e1f17' },
+    roles: rolesAt('Select Portfolio Servicing'),
+  },
+  [deg(225)]: {
+    id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'],
+    colors: { balloon: '#2f8a5b', board: '#f3efe4', ink: '#1f5a3c' },
+    degree: 'BS in ECE, 2017', roles: [],
+  },
 };
 ROCK_GROUPS.forEach((g) => {
   const theta = Math.atan2(g.x / 7.2, g.z / 7.6);
@@ -263,9 +279,6 @@ ROCK_GROUPS.forEach((g) => {
   const out = { x: Math.sin(theta), z: Math.cos(theta) };
   Object.assign(g, e, {
     years: e.degree ? (e.roles.length ? yearsOf(e.roles.map((r) => r.duration)) : e.degree.match(/\d{4}/)[0]) : yearsOf(e.roles.map((r) => r.duration)),
-    // the tablet stands on the path side of the rocks, facing out to the loop,
-    // a step to one side of where you stand, so you don't hide it
-    tablet: { x: g.x + out.x * 1.6 - out.z * 1.05, z: g.z + out.z * 1.6 + out.x * 1.05, facing: theta },
     front: { x: g.x + out.x * 2.5, z: g.z + out.z * 2.5 },
   });
 });
@@ -322,8 +335,6 @@ const circles = [
     return { x: TWIN.x + Math.sin(a) * TWIN.r, z: TWIN.z + Math.cos(a) * TWIN.r, r: 0.18 };
   }),
   { x: TWIN.x, z: TWIN.z, r: 0.7 },
-  // experience tablets
-  ...ROCK_GROUPS.filter((g) => g.marker !== 'balloon').map((g) => ({ x: g.tablet.x, z: g.tablet.z, r: 0.42 })),
   // the goal: posts, and the net's back and sides as a chain of small circles
   ...[-1, 1].map((side) => ({ ...GOAL.toWorld((side * GOAL.width) / 2, 0), r: 0.08 })),
   ...Array.from({ length: 13 }, (_, i) => ({ ...GOAL.toWorld(-GOAL.width / 2 + (i * GOAL.width) / 12, -GOAL.depth), r: 0.1, soft: true })),
