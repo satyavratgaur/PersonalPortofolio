@@ -12,7 +12,11 @@ export default defineConfig({
   },
   optimizeDeps: {
     esbuildOptions: { loader: { '.js': 'jsx' } },
+    // Pre-bundle the 3D libraries up front: discovering them only when a
+    // lazy scene loads made the dev server serve two copies of React.
+    include: ['three', '@react-three/fiber'],
   },
+  resolve: { dedupe: ['react', 'react-dom'] },
   build: {
     outDir: 'build',
     target: 'es2019',

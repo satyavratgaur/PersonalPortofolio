@@ -393,8 +393,17 @@ function CameraRig({ active }) {
     };
   }, [camera.fov, size.width, size.height]);
 
+  // On tall, narrow screens step back so the cabinet and the ARCADE sign fit.
+  const roomView = useMemo(() => {
+    const aspect = size.width / size.height;
+    const k = THREE.MathUtils.clamp(0.8 / aspect, 1, 2.2);
+    if (k === 1) return ROOM_VIEW;
+    const target = ROOM_VIEW.target.clone().setY(1.45);
+    return { position: target.clone().add(ROOM_VIEW.position.clone().sub(target).multiplyScalar(k)), target };
+  }, [size.width, size.height]);
+
   useFrame((state, delta) => {
-    const view = active ? playView : ROOM_VIEW;
+    const view = active ? playView : roomView;
     const t = 1 - Math.exp(-delta * 3.2);
     let px = view.position.x;
     let py = view.position.y;

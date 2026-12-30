@@ -1,0 +1,159 @@
+// The garden's map: where the path, stalls, pond, scenery and walls are, and
+// the collision rules the walker follows. Everything visual reads from here,
+// so moving a stall or a rock moves its collider with it.
+//
+// Units are metres. +z is south, toward the gate; the visitor starts at the
+// gate and walks north. Angles (theta) go round the loop from the gate
+// junction (theta = 0, south), turning east first.
+
+import config from '../portfolioContentConfig.json';
+
+export const HALF_SIZE = 19.2; // fence line
+export const WALK_LIMIT = 18.5;
+export const WALKER_RADIUS = 0.35;
+export const SPAWN = { x: 0, z: 17 };
+
+// Elliptical path loop around a central pond.
+export const LOOP = { rx: 11, rz: 12 };
+export const loopPoint = (theta, inset = 0) => ({
+  x: (LOOP.rx - inset) * Math.sin(theta),
+  z: (LOOP.rz - inset) * Math.cos(theta),
+});
+
+export const POND = { x: 0, z: 0, r: 4.6 };
+export const BRIDGE = { halfLength: 5.6, halfWidth: 0.75, height: 0.85 };
+
+// Seeded random, so the garden looks the same on every visit.
+const seeded = (seed) => () => {
+  seed = (seed * 16807) % 2147483647;
+  return (seed - 1) / 2147483646;
+};
+const rand = seeded(20261229);
+
+const deg = (d) => (d * Math.PI) / 180;
+
+// ---- path -----------------------------------------------------------------
+
+const stones = [];
+// gate path: from the torii to the loop junction
+for (let z = 18.4; z > LOOP.rz + 0.6; z -= 0.95) {
+  stones.push({ x: (rand() - 0.5) * 0.3, z, s: 0.42 + rand() * 0.1 });
+}
+// the loop itself, a stone roughly every 0.9 m
+const loopLength = 2 * Math.PI * Math.sqrt((LOOP.rx ** 2 + LOOP.rz ** 2) / 2);
+const loopCount = Math.round(loopLength / 0.9);
+for (let i = 0; i < loopCount; i++) {
+  const p = loopPoint((i / loopCount) * Math.PI * 2);
+  stones.push({ x: p.x + (rand() - 0.5) * 0.3, z: p.z + (rand() - 0.5) * 0.3, s: 0.45 + rand() * 0.12 });
+}
+// cross path: from the west side of the loop over the bridge to the east side
+for (const side of [-1, 1]) {
+  for (let x = LOOP.rx - 0.9; x > BRIDGE.halfLength + 0.3; x -= 0.95) {
+    stones.push({ x: side * x, z: (rand() - 0.5) * 0.3, s: 0.4 + rand() * 0.1 });
+  }
+}
+export const PATH_STONES = stones;
+
+// ---- stalls ---------------------------------------------------------------
+
+// One stall per project, newest first (the order of portfolioContentConfig),
+// spread round the loop so the first one is right where the gate path meets it.
+const projects = config.mainContent.projects;
+const STALL_SETBACK = 3.3;
+export const STALL_RADIUS = 1.7;
+export const STALLS = projects.map((project, i) => {
+  const theta = deg(20) + (i * deg(320)) / Math.max(1, projects.length - 1);
+  const pathPoint = loopPoint(theta);
+  const x = (LOOP.rx + STALL_SETBACK) * Math.sin(theta);
+  const z = (LOOP.rz + STALL_SETBACK) * Math.cos(theta);
+  const facing = Math.atan2(pathPoint.x - x, pathPoint.z - z);
+  return {
+    id: project.id,
+    title: project.headline,
+    technologies: project.technologies.map((t) => t.stack),
+    link: project.projectDescription && project.projectDescription.Link,
+    x,
+    z,
+    facing,
+    // where a click on the stall sends the walker: on the path, in front of it
+    approach: { x: pathPoint.x + (x - pathPoint.x) * 0.25, z: pathPoint.z + (z - pathPoint.z) * 0.25 },
+  };
+});
+
+// ---- scenery --------------------------------------------------------------
+
+// Cherry trees between the stalls, outside the loop, and a few inside.
+const trees = [];
+for (let i = 0; i < STALLS.length - 1; i++) {
+  const theta = deg(40) + (i * deg(320)) / (STALLS.length - 1);
+  trees.push({
+    x: (LOOP.rx + 4.6) * Math.sin(theta),
+    z: (LOOP.rz + 4.6) * Math.cos(theta),
+    s: 0.9 + rand() * 0.35,
+  });
+}
+[28, 152, 208, 332].forEach((d) => {
+  const p = loopPoint(deg(d));
+  trees.push({ x: p.x * 0.72, z: p.z * 0.72, s: 0.8 + rand() * 0.3 });
+});
+[[-16.5, 16.2], [16.5, 16.2], [-16.8, -16.5], [16.8, -16.6]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
+export const TREES = trees;
+
+// Rock groups in the raked sand between the loop and the pond, each with
+// rings raked around it.
+export const ROCK_GROUPS = [deg(45), deg(135), deg(225), deg(315)].map((theta) => {
+  const cx = 7.2 * Math.sin(theta);
+  const cz = 7.6 * Math.cos(theta);
+  const rocks = [0, 1, 2].map((k) => ({
+    x: cx + (k === 0 ? 0 : (rand() - 0.5) * 1.6),
+    z: cz + (k === 0 ? 0 : (rand() - 0.5) * 1.6),
+    s: k === 0 ? 0.75 + rand() * 0.2 : 0.3 + rand() * 0.2,
+    r: rand() * Math.PI,
+  }));
+  return { x: cx, z: cz, rocks };
+});
+
+// Stone rim round the pond.
+export const POND_RIM = Array.from({ length: 34 }, (_, i) => {
+  const a = (i / 34) * Math.PI * 2;
+  return { x: Math.sin(a) * (POND.r + 0.15), z: Math.cos(a) * (POND.r + 0.15), s: 0.22 + rand() * 0.12, r: rand() * Math.PI };
+}).filter((p) => Math.abs(p.z) > BRIDGE.halfWidth + 0.2); // leave the bridge ends open
+
+// Stone lanterns lining the inside of the loop and the gate path.
+export const LANTERNS = [
+  ...[12, 52, 128, 168, 192, 232, 308, 348].map((d) => loopPoint(deg(d), 1.3)),
+  ...[-1, 1].map((side) => ({ x: side * 1.4, z: 14.6 })),
+];
+
+// ---- collisions -----------------------------------------------------------
+
+const circles = [
+  ...STALLS.map((s) => ({ x: s.x, z: s.z, r: STALL_RADIUS })),
+  ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.35 })),
+  ...ROCK_GROUPS.flatMap((g) => g.rocks.map((r) => ({ x: r.x, z: r.z, r: r.s * 0.95 }))),
+  ...LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
+  // torii pillars
+  { x: -2.1, z: 18.6, r: 0.3 },
+  { x: 2.1, z: 18.6, r: 0.3 },
+];
+
+export const onBridge = (x, z) => Math.abs(x) <= BRIDGE.halfLength && Math.abs(z) <= BRIDGE.halfWidth;
+
+// Height of the walking surface: the bridge arches over the pond.
+export const groundHeight = (x, z) => {
+  if (!onBridge(x, z)) return 0;
+  const t = x / BRIDGE.halfLength;
+  return BRIDGE.height * (1 - t * t);
+};
+
+export const isBlocked = (x, z) => {
+  if (Math.abs(x) > WALK_LIMIT || Math.abs(z) > WALK_LIMIT) return true;
+  if (!onBridge(x, z) && Math.hypot(x - POND.x, z - POND.z) < POND.r + WALKER_RADIUS) return true;
+  for (const c of circles) {
+    const dx = x - c.x;
+    const dz = z - c.z;
+    const r = c.r + WALKER_RADIUS;
+    if (dx * dx + dz * dz < r * r) return true;
+  }
+  return false;
+};
