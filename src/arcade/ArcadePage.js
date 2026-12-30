@@ -2,20 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber';
 import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import ArcadeScene from './ArcadeScene';
-import { createCarLanes } from './carLanes/carLanes';
+import { CAR_LANES_KEYS, createCarLanes } from './carLanes/carLanes';
 
 import { SCENES } from '../scenes';
 
-const KEY_ACTIONS = {
-  ArrowLeft: 'left',
-  a: 'left',
-  A: 'left',
-  ArrowRight: 'right',
-  d: 'right',
-  D: 'right',
-  ArrowUp: 'boost',
-  ' ': 'start',
-};
+const KEY_ACTIONS = CAR_LANES_KEYS;
 
 const FullScreen = createGlobalStyle`
   html, body, #root { height: 100%; }

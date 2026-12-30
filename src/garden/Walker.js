@@ -1,8 +1,9 @@
 import React, { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
-import { SPAWN, groundHeight, isBlocked } from './layout';
+import { SPAWN, ZEN, groundHeight, isBlocked } from './layout';
 import { walkerHead } from './occlusion';
+import { arcadeScreen } from './ArcadeStall';
 
 const SPEED = 4.2; // m/s
 const JUMP_SPEED = 4.6; // m/s up: about 0.9 m high, 0.75 s in the air
@@ -102,12 +103,16 @@ export default function Walker({ state }) {
   const jumpY = useRef(0);
   const vy = useRef(0);
   const progress = useRef({ target: null, best: Infinity });
+  const sit = useRef(0); // 0 standing, 1 seated on the zen cushion
 
   useFrame((_, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const s = state.current;
     const pos = s.position;
     const { keys } = s;
+    // while playing the cabinet the walker stands still; while sitting it
+    // walks itself to the cushion (the page sets the target)
+    if (s.mode === 'play') s.target = null;
 
     // Keys move relative to the camera: up walks away from it, left and
     // right go sideways across the screen.
@@ -172,6 +177,18 @@ export default function Walker({ state }) {
       if (jumpY.current === 0) vy.current = 0;
     }
     const airborne = jumpY.current > 0;
+    s.jumpHeight = jumpY.current; // the ball reads it: you can hop over it
+
+    // Sitting: once at the cushion (or if the walk there was blocked), settle
+    // onto it facing the bonsai.
+    const atCushion = Math.hypot(pos.x - ZEN.cushion.x, pos.z - ZEN.cushion.z) < 0.25;
+    if (s.mode === 'sit' && !s.target && !atCushion) {
+      pos.x += (ZEN.cushion.x - pos.x) * Math.min(1, delta * 4);
+      pos.z += (ZEN.cushion.z - pos.z) * Math.min(1, delta * 4);
+    }
+    const seated = s.mode === 'sit' && !s.target && atCushion;
+    sit.current += ((seated ? 1 : 0) - sit.current) * Math.min(1, delta * 5);
+    const k = sit.current;
 
     // after walking to a stall, turn to face it
     if (!moving && !s.target && s.focus) {
@@ -189,17 +206,19 @@ export default function Walker({ state }) {
       if (obj) obj.rotation.x += (value - obj.rotation.x) * Math.min(1, delta * 14);
     };
     // in the air: legs tuck, arms go up
-    ease(p.leg0, airborne ? -0.7 : swing);
-    ease(p.leg1, airborne ? 0.4 : -swing);
-    ease(p.arm0, airborne ? -2.6 : -swing * 0.8);
-    ease(p.arm1, airborne ? -2.6 : swing * 0.8);
+    // seated: legs forward, hands resting on the knees
+    ease(p.leg0, k > 0.5 ? -1.45 : airborne ? -0.7 : swing);
+    ease(p.leg1, k > 0.5 ? -1.45 : airborne ? 0.4 : -swing);
+    ease(p.arm0, k > 0.5 ? -0.6 : airborne ? -2.6 : -swing * 0.8);
+    ease(p.arm1, k > 0.5 ? -0.6 : airborne ? -2.6 : swing * 0.8);
     if (p.body) p.body.position.y = moving && !airborne ? Math.abs(Math.sin(phase.current)) * 0.05 : 0;
 
     const g = group.current;
-    g.position.set(pos.x, groundHeight(pos.x, pos.z) + jumpY.current, pos.z);
+    // seated, the hips drop onto the cushion (about 0.23 m up)
+    g.position.set(pos.x, groundHeight(pos.x, pos.z) + jumpY.current - k * 0.32, pos.z);
     if (p.shadow) {
       // the shadow stays on the ground and shrinks as the walker rises
-      p.shadow.position.y = 0.02 - jumpY.current;
+      p.shadow.position.y = 0.02 - jumpY.current + k * 0.32;
       p.shadow.scale.setScalar(1 - Math.min(0.5, jumpY.current * 0.5));
     }
     walkerHead.set(pos.x, g.position.y + 1.2, pos.z);
@@ -219,6 +238,41 @@ export default function Walker({ state }) {
 const CAMERA_DISTANCE = 7.4;
 const CAMERA_HEIGHT = 4.6;
 
+// Sitting on the zen lawn: a calm view from behind and to one side of the
+// cushion, looking past you to the bonsai, drifting very slowly. The chant
+// panel covers the right side on wide screens and the bottom on narrow ones,
+// so the view is aimed to keep you and the bonsai in the clear part.
+const sitView = (time, width, out, look) => {
+  const sheet = width <= 720; // the panel is a bottom sheet (see ChantPanel)
+  const dx = ZEN.bonsai.x - ZEN.cushion.x;
+  const dz = ZEN.bonsai.z - ZEN.cushion.z;
+  const toBonsai = Math.atan2(dx, dz);
+  const a = toBonsai + Math.PI + (sheet ? 0.3 : 0.75) + Math.sin(time * 0.07) * (sheet ? 0.1 : 0.18);
+  const d = sheet ? 6.8 : 4.6;
+  out.set(ZEN.cushion.x + Math.sin(a) * d, sheet ? 4.2 : 2.4, ZEN.cushion.z + Math.cos(a) * d);
+  look.set(ZEN.cushion.x + dx * 0.4, 0.75, ZEN.cushion.z + dz * 0.4);
+  if (sheet) {
+    look.y -= 2.1; // aim low, so the scene sits in the top half
+  } else {
+    // aim to the right, so the scene sits left of the panel
+    const fx = look.x - out.x;
+    const fz = look.z - out.z;
+    const len = Math.hypot(fx, fz);
+    look.x += (-fz / len) * 1.3;
+    look.z += (fx / len) * 1.3;
+  }
+};
+
+// Playing the arcade stall's cabinet: head-on to its screen, at the distance
+// that fits the screen to the viewport.
+const playView = (camera, aspect, out, look) => {
+  const fov = THREE.MathUtils.degToRad(camera.fov);
+  const fitH = (arcadeScreen.height * 1.24) / 2 / Math.tan(fov / 2);
+  const fitW = (arcadeScreen.width * 1.24) / 2 / (Math.tan(fov / 2) * aspect);
+  out.copy(arcadeScreen.center).addScaledVector(arcadeScreen.normal, Math.max(fitH, fitW));
+  look.copy(arcadeScreen.center);
+};
+
 export function FollowCamera({ state }) {
   const { camera, size } = useThree();
   const look = useRef(new THREE.Vector3(SPAWN.x, 1, SPAWN.z - 2));
@@ -226,10 +280,30 @@ export function FollowCamera({ state }) {
   const desired = useRef(new THREE.Vector3());
   const lookTarget = useRef(new THREE.Vector3());
 
-  useFrame((_, rawDelta) => {
+  useFrame(({ clock }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const s = state.current;
     const pos = s.position;
+    const aspect = size.width / size.height;
+    // pull back further on tall, narrow screens so the path ahead stays in view
+    const pull = aspect < 1 ? 1 + (1 - aspect) * 0.8 : 1;
+
+    if (s.mode === 'play' && arcadeScreen) {
+      playView(camera, aspect, desired.current, lookTarget.current);
+      const t = 1 - Math.exp(-delta * 4);
+      camera.position.lerp(desired.current, t);
+      look.current.lerp(lookTarget.current, t);
+      camera.lookAt(look.current);
+      return;
+    }
+    if (s.mode === 'sit') {
+      sitView(clock.elapsedTime, size.width, desired.current, lookTarget.current);
+      const t = 1 - Math.exp(-delta * 1.6);
+      camera.position.lerp(desired.current, t);
+      look.current.lerp(lookTarget.current, t);
+      camera.lookAt(look.current);
+      return;
+    }
 
     if (s.moveDir) {
       const fx = Math.sin(s.camYaw);
@@ -251,9 +325,6 @@ export function FollowCamera({ state }) {
       s.camYaw += diff * Math.min(1, delta * 2.2);
     }
 
-    const aspect = size.width / size.height;
-    // pull back further on tall, narrow screens so the path ahead stays in view
-    const pull = aspect < 1 ? 1 + (1 - aspect) * 0.8 : 1;
     const fx = Math.sin(s.camYaw);
     const fz = Math.cos(s.camYaw);
     const ground = groundHeight(pos.x, pos.z);

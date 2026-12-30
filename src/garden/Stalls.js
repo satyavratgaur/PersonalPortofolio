@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { POINTS_OF_INTEREST, STALLS } from './layout';
+import { ARCADE_STALL_ID, POINTS_OF_INTEREST, STALLS } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
 import SocialsBoard from './SocialsBoard';
+import { ArcadeCabinet } from './ArcadeStall';
+import ZenCorner from './zen/ZenCorner';
+import TwinPavilion from './twin/TwinPavilion';
 
 // A small wooden pavilion per project, with a sign facing the path. When the
 // walker comes near, the stall's lantern brightens and its sign lifts.
@@ -104,7 +107,12 @@ const drawSign = (stall) => {
   return tex;
 };
 
-function Stall({ stall, near, onSelect }) {
+const NEON = '#1ec8ff';
+
+// `children` replace the counter: the arcade stall holds a cabinet instead.
+// Its sign then stands to one side, so it doesn't hide the screen.
+function Stall({ stall, near, onSelect, children }) {
+  const arcade = Boolean(children);
   const sign = useRef();
   const lantern = useRef();
   const trim = useRef();
@@ -131,7 +139,7 @@ function Stall({ stall, near, onSelect }) {
     }
     if (trim.current) {
       const m = trim.current.material;
-      m.emissiveIntensity += ((on ? 0.9 : 0) - m.emissiveIntensity) * k;
+      m.emissiveIntensity += ((on ? 0.9 : arcade ? 0.45 : 0) - m.emissiveIntensity) * k;
     }
   });
 
@@ -168,25 +176,27 @@ function Stall({ stall, near, onSelect }) {
       {/* beam under the roof, lights up when near */}
       <mesh ref={trim} position={[0, 2.3, 1.0]}>
         <boxGeometry args={[2.7, 0.14, 0.14]} />
-        <meshStandardMaterial color={WOOD} emissive={GLOW} emissiveIntensity={0} roughness={0.7} />
+        <meshStandardMaterial color={WOOD} emissive={arcade ? NEON : GLOW} emissiveIntensity={0} roughness={0.7} />
       </mesh>
       {/* pitched roof: a four-sided pyramid, flattened */}
       <mesh ref={roof} position={[0, 2.75, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.55, 1]}>
         <coneGeometry args={[2.35, 1.6, 4]} />
         <meshStandardMaterial color={ROOF} roughness={0.8} flatShading transparent />
       </mesh>
-      {/* counter */}
-      <mesh position={[0, 0.7, 0.55]}>
-        <boxGeometry args={[2.2, 0.9, 0.5]} />
-        <meshStandardMaterial color={WOOD} roughness={0.85} />
-      </mesh>
+      {children || (
+        <mesh position={[0, 0.7, 0.55]}>
+          {/* counter */}
+          <boxGeometry args={[2.2, 0.9, 0.5]} />
+          <meshStandardMaterial color={WOOD} roughness={0.85} />
+        </mesh>
+      )}
       {/* hanging paper lantern */}
       <mesh ref={lantern} position={[0.85, 1.9, 1.0]}>
         <sphereGeometry args={[0.16, 10, 8]} />
         <meshBasicMaterial color={GLOW} transparent opacity={0.55} toneMapped={false} />
       </mesh>
       {/* sign on two posts at the front edge, facing the path */}
-      <group position={[0, 0, 1.45]}>
+      <group position={arcade ? [-1.75, 0, 1.25] : [0, 0, 1.45]} rotation={[0, arcade ? 0.35 : 0, 0]} scale={arcade ? 0.72 : 1}>
         {[-0.75, 0.75].map((x) => (
           <mesh key={x} position={[x, 0.7, -0.02]}>
             <boxGeometry args={[0.07, 1.4, 0.07]} />
@@ -208,19 +218,21 @@ function Stall({ stall, near, onSelect }) {
   );
 }
 
-// Tracks which stall (or the socials board) the walker is nearest, within
-// reach, and reports changes.
-export default function Stalls({ state, onNearChange, onSelect, onSelectSocials }) {
+// Tracks which stall (or the socials board, zen lawn or twin) the walker is
+// nearest, within reach, and reports changes.
+export default function Stalls({ state, game, mode, onNearChange, onSelect, onSelectSocials, onSelectZen, onSelectTwin }) {
   const near = useRef(null);
   useFrame(() => {
     const pos = state.current.position;
     let best = null;
-    let bestDist = NEAR_DISTANCE;
+    let bestDist = Infinity;
     POINTS_OF_INTEREST.forEach((p) => {
       const d = Math.hypot(pos.x - p.x, pos.z - p.z);
-      if (d < bestDist && d < (p.reach || NEAR_DISTANCE)) {
+      if (d >= (p.reach || NEAR_DISTANCE)) return;
+      const rank = p.zone ? -1 : d; // inside a zone, that's where you are
+      if (rank < bestDist) {
         best = p.id;
-        bestDist = d;
+        bestDist = rank;
       }
     });
     if (best !== near.current) {
@@ -230,10 +242,18 @@ export default function Stalls({ state, onNearChange, onSelect, onSelectSocials 
   });
   return (
     <>
-      {STALLS.map((stall) => (
-        <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect} />
-      ))}
+      {STALLS.map((stall) =>
+        stall.id === ARCADE_STALL_ID && game ? (
+          <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect}>
+            <ArcadeCabinet game={game} active={mode === 'play'} state={state} />
+          </Stall>
+        ) : (
+          <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect} />
+        )
+      )}
       <SocialsBoard near={near} onSelect={onSelectSocials} />
+      <ZenCorner near={near} onSelect={onSelectZen} />
+      <TwinPavilion near={near} onSelect={onSelectTwin} />
     </>
   );
 }

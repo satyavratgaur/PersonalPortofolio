@@ -12,11 +12,11 @@ const CABINET_BODY = '#141018';
 const CABINET_PANEL = '#1E1A24';
 
 // Cabinet layout (metres). The screen is portrait, matching the game's 480x800.
-const SCREEN_H = 0.62;
-const SCREEN_W = SCREEN_H * 0.6;
+export const SCREEN_H = 0.62;
+export const SCREEN_W = SCREEN_H * 0.6;
 const SCREEN_TILT = -0.16; // leans back a little, like a real cabinet monitor
-const SCREEN_CENTER = new THREE.Vector3(0, 1.42, 0.13);
-const SCREEN_NORMAL = new THREE.Vector3(0, Math.sin(-SCREEN_TILT), Math.cos(SCREEN_TILT)).normalize();
+export const SCREEN_CENTER = new THREE.Vector3(0, 1.42, 0.13);
+export const SCREEN_NORMAL = new THREE.Vector3(0, Math.sin(-SCREEN_TILT), Math.cos(SCREEN_TILT)).normalize();
 const ROOM_VIEW = { position: new THREE.Vector3(0.9, 1.65, 3.6), target: new THREE.Vector3(0, 1.2, 0) };
 
 // Side panel silhouette, in the x/y plane (x = depth from front, y = height).
@@ -81,8 +81,10 @@ function Marquee() {
 }
 
 // The live game screen: the game's offscreen canvas as a texture, redrawn and
-// re-uploaded every frame. Unlit, so it glows like a monitor.
-function Screen({ game, active }) {
+// re-uploaded every frame. Unlit, so it glows like a monitor. `live`, if
+// given, is asked each frame whether to animate at all (the garden's cabinet
+// rests while the visitor is far away).
+function Screen({ game, active, live }) {
   const texture = useMemo(() => {
     const tex = new THREE.CanvasTexture(game.canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -92,6 +94,7 @@ function Screen({ game, active }) {
   useEffect(() => () => texture.dispose(), [texture]);
 
   useFrame((_, delta) => {
+    if (live && !active && !live()) return;
     // A run in progress freezes while the visitor is away from the cabinet;
     // the start screen, crashes and confetti keep animating as an attract loop.
     if (active || game.getState() !== 'playing') game.step(delta * 1000);
@@ -144,7 +147,7 @@ function ControlDeck() {
   );
 }
 
-function Cabinet({ game, active, onSelect, position = [0, 0, 0], rotation = [0, 0, 0], dim = false }) {
+export function Cabinet({ game, active, live, onSelect, position = [0, 0, 0], rotation = [0, 0, 0], scale = 1, dim = false }) {
   const side = useMemo(() => new THREE.ExtrudeGeometry(sideShape(), { depth: 0.04, bevelEnabled: false }), []);
   const outline = useMemo(() => new THREE.BufferGeometry().setFromPoints(sideShape().getPoints()), []);
   useEffect(
@@ -168,6 +171,7 @@ function Cabinet({ game, active, onSelect, position = [0, 0, 0], rotation = [0, 
     <group
       position={position}
       rotation={rotation}
+      scale={scale}
       onClick={handleClick}
       onPointerOver={setCursor('pointer')}
       onPointerOut={setCursor('auto')}
@@ -213,7 +217,7 @@ function Cabinet({ game, active, onSelect, position = [0, 0, 0], rotation = [0, 
       <ControlDeck />
       {game ? (
         <>
-          <Screen game={game} active={active} />
+          <Screen game={game} active={active} live={live} />
           <Marquee />
         </>
       ) : (

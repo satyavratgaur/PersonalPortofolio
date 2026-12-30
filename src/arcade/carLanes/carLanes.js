@@ -8,6 +8,18 @@
 // `input()`, and time only advances when `step()` is called, so the cabinet
 // can pause the game when the visitor steps away.
 
+// Keyboard keys and the game action each one sends to input().
+export const CAR_LANES_KEYS = {
+  ArrowLeft: 'left',
+  a: 'left',
+  A: 'left',
+  ArrowRight: 'right',
+  d: 'right',
+  D: 'right',
+  ArrowUp: 'boost',
+  ' ': 'start',
+};
+
 const WIDTH = 480;
 const HEIGHT = 800;
 const STEP_MS = 1000 / 60; // the original was tuned per 60fps frame

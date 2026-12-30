@@ -223,12 +223,30 @@ function Fence() {
 function Torii() {
   const red = useDisposable(() => new THREE.MeshStandardMaterial({ color: COLORS.torii, roughness: 0.6, transparent: true }));
   const dark = useDisposable(() => new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 0.6, transparent: true }));
+  // the quote on the plaque above the top beam, readable from both sides
+  const quote = useDisposable(() =>
+    canvasTexture(1024, 224, (ctx, w, h) => {
+      ctx.fillStyle = '#2a1a16';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#c9a25c';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4ead8';
+      ctx.font = 'italic 64px Georgia, "Times New Roman", serif';
+      ctx.fillText('\u201cThe world is its own magic.\u201d', w / 2, 112);
+      ctx.fillStyle = '#e0b36a';
+      ctx.font = '700 38px Muli, Arial, sans-serif';
+      ctx.fillText('SHUNRYU SUZUKI', w / 2, 180);
+    })
+  );
+  const plaque = useDisposable(() => new THREE.MeshBasicMaterial({ map: quote, toneMapped: false, transparent: true }));
   useFrame(({ camera }, delta) => {
     const behind = camera.position.z - 18.6;
     const want = behind > -1.5 && behind < 4.8 && Math.abs(camera.position.x) < 6 ? 0.12 : 1;
     const next = red.opacity + (want - red.opacity) * Math.min(1, delta * 6);
-    red.opacity = dark.opacity = next;
-    red.depthWrite = dark.depthWrite = next > 0.95;
+    red.opacity = dark.opacity = plaque.opacity = next;
+    red.depthWrite = dark.depthWrite = plaque.depthWrite = next > 0.95;
   });
   return (
     <group position={[0, 0, 18.6]}>
@@ -246,6 +264,15 @@ function Torii() {
       <mesh position={[0, 2.75, 0]} material={red}>
         <boxGeometry args={[4.6, 0.16, 0.2]} />
       </mesh>
+      {/* plaque standing on the top beam: a frame, then the quote on each face */}
+      <mesh position={[0, 4.08, 0]} material={dark}>
+        <boxGeometry args={[3.5, 0.8, 0.1]} />
+      </mesh>
+      {[1, -1].map((side) => (
+        <mesh key={side} position={[0, 4.08, side * 0.052]} rotation={[0, side > 0 ? 0 : Math.PI, 0]} material={plaque}>
+          <planeGeometry args={[3.36, 0.735]} />
+        </mesh>
+      ))}
     </group>
   );
 }

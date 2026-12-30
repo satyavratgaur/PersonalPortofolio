@@ -4,8 +4,35 @@ import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
-import { SOCIALS_BOARD, SPAWN, STALLS } from './layout';
-import { getIcon } from '../assets';
+import SoccerBall from './SoccerBall';
+import Goal from './Goal';
+import ExperienceStones from './ExperienceStones';
+import { ARCADE_STALL_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
+import { getIcon, images } from '../assets';
+import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
+import { CHANTS } from './zen/chants';
+import { createZenAudio } from './zen/zenAudio';
+import ChantPanel from './zen/ChantPanel';
+import TwinChat from './twin/TwinChat';
+import { askTwin } from './twin/askTwin';
+import { DISPLAY, displayFontReady } from './fonts';
+
+// start fetching the sign font as soon as this page's code arrives
+const fontLoading = displayFontReady();
+
+// Small copies of the project pictures, made for the garden's cards (the
+// originals run up to 4.5 MB; these are 10 to 60 KB). Clicking one opens the
+// original.
+const projectThumbs = import.meta.glob('./projects/*.webp', { eager: true, import: 'default' });
+const thumbFor = (image) => image && projectThumbs[`./projects/${image.replace(/\.\w+$/, '')}.webp`];
+const hostOf = (link) => {
+  try {
+    return new URL(link).host.replace(/^www\./, '');
+  } catch (e) {
+    return link;
+  }
+};
+const openInNewTab = (link) => window.open(link, '_blank', 'noopener,noreferrer');
 
 const KEYS = {
   ArrowUp: 'up',
@@ -62,6 +89,7 @@ const Back = styled.a`
   &:hover span { text-decoration: underline; }
   .short { display: none; }
   b { font-weight: 800; }
+  &.compact .full-name { display: none; }
   @media (max-width: 480px) {
     .full, .full-name { display: none; }
     .short { display: inline; margin-left: 0; font-size: 16px; color: #fff; }
@@ -120,11 +148,15 @@ const Card = styled.div`
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(8px);
   animation: ${rise} 260ms ease-out;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  &.details { width: min(92vw, 560px); }
   h2 {
     margin: 0;
     font: 700 22px Georgia, 'Times New Roman', serif;
     color: #f4ead8;
   }
+  h2.display { font: 400 21px/1.3 ${DISPLAY}; }
   p { margin: 4px 0 0; color: #e8c9a0; font: italic 15px Georgia, serif; }
   ul { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 12px 0 0; padding: 0; }
   li {
@@ -134,14 +166,70 @@ const Card = styled.div`
     border-radius: 999px;
     padding: 3px 10px;
   }
-  a {
+  > a:not(.thumb), .row > a:not(.action) {
     display: inline-block;
     margin-top: 14px;
     color: #ffb85c;
     font: 700 14px 'Muli', sans-serif;
     text-decoration: none;
   }
-  a:hover { text-decoration: underline; }
+  > a:not(.thumb):hover, .row > a:not(.action):hover { text-decoration: underline; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; }
+  .summary {
+    margin: 10px 0 0;
+    font: 400 14px/1.5 'Muli', sans-serif;
+    font-style: normal;
+    color: #f4ead8;
+  }
+  .summary.clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .summary + .summary { margin-top: 8px; }
+  .label { font: 800 11px 'Muli', sans-serif; letter-spacing: 0.14em; color: #e0b36a; margin-bottom: 4px; }
+  .role { margin-top: 12px; }
+  .role b { display: block; font: 700 14px 'Muli', sans-serif; color: #fff; }
+  .role span { font: italic 13px Georgia, serif; color: #e8c9a0; }
+  .role .summary { margin-top: 4px; }
+  .role a { display: inline-block; margin-top: 4px; color: #ffb85c; font: 700 13px 'Muli', sans-serif; text-decoration: none; }
+`;
+
+// "SIUUUUUUU": a goal celebration that bursts in, holds, and fades away.
+const siuIn = keyframes`
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-8deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(-3deg); }
+  24% { transform: translate(-50%, -50%) scale(0.96) rotate(-4deg); }
+  32% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+  80% { opacity: 1; transform: translate(-50%, -54%) scale(1.04) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-50%, -64%) scale(1.1) rotate(-4deg); }
+`;
+const Siu = styled.div`
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  pointer-events: none;
+  white-space: nowrap;
+  font: italic 900 clamp(48px, 11vw, 140px) 'Muli', sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  -webkit-text-stroke: 3px #b23a2a;
+  text-shadow: 0 6px 0 #ffb85c, 0 14px 30px rgba(0, 0, 0, 0.45);
+  animation: ${siuIn} 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  small { display: block; text-align: center; font: 800 16px 'Muli', sans-serif; letter-spacing: 0.3em; -webkit-text-stroke: 0; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+`;
+
+// A project's picture at the top of its card: a strip while walking past,
+// the whole picture in the details view.
+const Thumb = styled.a`
+  display: block;
+  margin: -6px -8px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+  img { display: block; width: 100%; height: 110px; object-fit: cover; object-position: top; }
+  &.whole img { height: auto; max-height: 42vh; object-fit: contain; }
 `;
 
 // The socials card's links: icon, network and handle, in a two-column grid.
@@ -167,6 +255,37 @@ const Socials = styled.ul`
   a:hover svg path { fill: var(--brand); }
   span { display: flex; flex-direction: column; line-height: 1.25; }
   b { font: 700 14px 'Muli', sans-serif; color: #fff; }
+`;
+
+// The button on a card that starts something: play the cabinet, sit down.
+const Action = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  margin-right: 14px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 0;
+  background: #ffb85c;
+  color: #2a1d16;
+  font: 800 14px 'Muli', sans-serif;
+  cursor: pointer;
+  text-decoration: none;
+  &:hover { background: #ffc77d; }
+  kbd { font: 700 11px 'Muli', sans-serif; opacity: 0.65; }
+`;
+
+// Full-screen layer while playing the cabinet: catches clicks and taps so they
+// reach the game instead of walking the visitor away.
+const PlayLayer = styled.div`
+  position: absolute;
+  inset: 0;
+`;
+
+const PlayHint = styled(Hint)`
+  bottom: 18px;
+  pointer-events: none;
 `;
 
 const JumpButton = styled.button`
@@ -242,10 +361,53 @@ function DebugProbe({ output }) {
   return null;
 }
 
+// When the visitor stands up from the cushion, the camera looks back out
+// toward the loop.
+const FROM_ZEN_YAW = Math.atan2(-ZEN.x, -ZEN.z);
+
+const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+
 export default function GardenPage() {
   const [ready, setReady] = useState(false);
+  const [fontReady, setFontReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fontLoading.then(() => live && setFontReady(true));
+    return () => {
+      live = false;
+    };
+  }, []);
   const [near, setNear] = useState(null);
+  // the details view of a project with no live link (Enter, or "Read more")
+  const [details, setDetails] = useState(false);
+  const [goals, setGoals] = useState(0);
+  const [siu, setSiu] = useState(false);
+  const siuTimer = useRef();
+  const celebrate = useCallback(() => {
+    setGoals((n) => n + 1);
+    setSiu(true);
+    clearTimeout(siuTimer.current);
+    siuTimer.current = setTimeout(() => setSiu(false), 2400);
+    state.current.jumpRequest = true; // the walker leaps too
+  }, []);
+  useEffect(() => () => clearTimeout(siuTimer.current), []);
+  useEffect(() => setDetails(false), [near]);
   const [hasMoved, setHasMoved] = useState(false);
+  // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
+  const [mode, setMode] = useState('walk');
+  const [muted, setMuted] = useState(false);
+  const [chantId, setChantId] = useState(CHANTS[0].id);
+  const [twinMessages, setTwinMessages] = useState([]);
+  const [twinPending, setTwinPending] = useState(false);
+  const twinInput = useRef();
+  const nearRef = useRef(null);
+  nearRef.current = near;
+  const chantRef = useRef(chantId);
+  chantRef.current = chantId;
+  const game = useMemo(() => createCarLanes(), []);
+  const zen = useMemo(() => createZenAudio(), []);
+  const justEntered = useRef(false);
+  const swipe = useRef(null);
   const touch = useMemo(isTouchDevice, []);
   const debug = useMemo(debugEnabled, []);
   const debugOutput = useRef();
@@ -257,6 +419,7 @@ export default function GardenPage() {
     moveDir: null,
     focus: null,
     camYaw: Math.PI, // looking north, into the garden
+    mode: 'walk',
   });
 
   // ?debug also exposes the walker's state for testing in the console
@@ -264,13 +427,151 @@ export default function GardenPage() {
     if (debug) window.__garden = state.current;
   }, [debug]);
 
+  useEffect(
+    () => () => {
+      game.dispose();
+      zen.dispose();
+    },
+    [game, zen]
+  );
   useEffect(() => {
-    const set = (e, down) => {
+    game.setMuted(muted);
+    zen.setMuted(muted);
+  }, [game, zen, muted]);
+
+  const releaseKeys = useCallback(() => Object.keys(state.current.keys).forEach((k) => (state.current.keys[k] = false)), []);
+
+  const switchMode = useCallback(
+    (next) => {
+      releaseKeys();
+      state.current.mode = next;
+      setMode(next);
+    },
+    [releaseKeys]
+  );
+
+  // ---- the arcade stall ----
+  const startPlaying = useCallback(() => {
+    justEntered.current = true;
+    setTimeout(() => (justEntered.current = false), 300);
+    state.current.target = null;
+    game.resume();
+    switchMode('play');
+    setHasMoved(true);
+  }, [game, switchMode]);
+
+  const stopPlaying = useCallback(() => {
+    game.pause();
+    switchMode('walk');
+  }, [game, switchMode]);
+
+  // ---- the zen lawn ----
+  const sitDown = useCallback(() => {
+    const s = state.current;
+    s.target = { x: ZEN.cushion.x, z: ZEN.cushion.z };
+    s.focus = { x: ZEN.bonsai.x, z: ZEN.bonsai.z };
+    zen.play(chantId); // inside the key press or click, so the browser allows audio
+    switchMode('sit');
+    setHasMoved(true);
+  }, [zen, chantId, switchMode]);
+
+  const standUp = useCallback(() => {
+    zen.stop();
+    const s = state.current;
+    s.target = null;
+    s.focus = null;
+    s.camYaw = FROM_ZEN_YAW;
+    switchMode('walk');
+  }, [zen, switchMode]);
+
+  const chooseChant = useCallback(
+    (id) => {
+      setChantId(id);
+      zen.play(id);
+    },
+    [zen]
+  );
+
+  // ---- the twin ----
+  const sendToTwin = useCallback(
+    async (message) => {
+      const history = twinMessages;
+      setTwinMessages((m) => [...m, { from: 'you', text: message }]);
+      setTwinPending(true);
+      const [reply] = await Promise.all([askTwin(message, history), new Promise((r) => setTimeout(r, 700))]);
+      setTwinMessages((m) => [...m, { from: 'twin', text: reply }]);
+      setTwinPending(false);
+    },
+    [twinMessages]
+  );
+
+  useEffect(() => {
+    const onDown = (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // typing to the twin: keys are letters, not footsteps; Esc leaves the box
+      if (isTyping(e.target)) {
+        if (e.key === 'Escape') e.target.blur();
+        return;
+      }
+      const s = state.current;
+      if (s.mode === 'play') {
+        if (e.key === 'Escape') return stopPlaying();
+        const action = CAR_LANES_KEYS[e.key];
+        if (!action) return;
+        e.preventDefault();
+        if (!e.repeat) game.input(action, true);
+        return;
+      }
+      if (s.mode === 'sit') {
+        const index = CHANTS.findIndex((c) => c.id === chantRef.current);
+        if (e.key === 'Escape' || e.key === 'Enter') {
+          e.preventDefault();
+          standUp();
+        } else if (/^[1-4]$/.test(e.key)) chooseChant(CHANTS[Number(e.key) - 1].id);
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          chooseChant(CHANTS[(index + 1) % CHANTS.length].id);
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          chooseChant(CHANTS[(index + CHANTS.length - 1) % CHANTS.length].id);
+        } else if (e.key === 'm' || e.key === 'M') setMuted((m) => !m);
+        return;
+      }
+      if (e.key === 'Enter' && !e.repeat) {
+        const at = nearRef.current;
+        if (at === ARCADE_STALL_ID) {
+          e.preventDefault();
+          startPlaying();
+        } else if (at === ZEN.id) {
+          e.preventDefault();
+          sitDown();
+        } else if (at === TWIN.id && twinInput.current) {
+          e.preventDefault();
+          twinInput.current.focus();
+        } else {
+          // a rock of my experience: read the whole story
+          if (EXPERIENCE.some((g) => g.id === at)) {
+            e.preventDefault();
+            setDetails((d) => !d);
+            return;
+          }
+          // a project stall: open the live project, or read about it here
+          const stall = STALLS.find((st) => st.id === at);
+          if (!stall) return;
+          e.preventDefault();
+          if (stall.link) openInNewTab(stall.link);
+          else setDetails((d) => !d);
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        setDetails(false);
+        return;
+      }
       if (e.key === ' ') {
         e.preventDefault();
-        if (down && !e.repeat) {
-          state.current.jumpRequest = true;
+        if (!e.repeat) {
+          s.jumpRequest = true;
           setHasMoved(true);
         }
         return;
@@ -278,22 +579,29 @@ export default function GardenPage() {
       const key = KEYS[e.key];
       if (!key) return;
       e.preventDefault();
-      state.current.keys[key] = down;
-      if (down) setHasMoved(true);
+      s.keys[key] = true;
+      setHasMoved(true);
     };
-    const onDown = (e) => set(e, true);
-    const onUp = (e) => set(e, false);
-    // let go of every key if the window loses focus mid-walk
-    const onBlur = () => Object.keys(state.current.keys).forEach((k) => (state.current.keys[k] = false));
+    const onUp = (e) => {
+      const s = state.current;
+      if (s.mode === 'play') {
+        const action = CAR_LANES_KEYS[e.key];
+        if (action) game.input(action, false);
+        return;
+      }
+      const key = KEYS[e.key];
+      if (key) s.keys[key] = false;
+    };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
-    window.addEventListener('blur', onBlur);
+    // let go of every key if the window loses focus mid-walk
+    window.addEventListener('blur', releaseKeys);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
-      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('blur', releaseKeys);
     };
-  }, []);
+  }, [game, startPlaying, stopPlaying, sitDown, standUp, chooseChant, releaseKeys]);
 
   const walkTo = useCallback((x, z, focus = null) => {
     state.current.target = { x, z };
@@ -304,18 +612,46 @@ export default function GardenPage() {
   const onGroundPointer = useCallback(
     (e) => {
       if (e.button !== undefined && e.button !== 0) return;
+      if (state.current.mode !== 'walk') return;
       walkTo(e.point.x, e.point.z);
     },
     [walkTo]
   );
 
-  // Walk to the path in front of the stall, then turn to face its sign.
+  // Walk to the path in front of the stall, then turn to face its sign. At
+  // the arcade stall, a click when you're already there starts a game.
   const onSelectStall = useCallback(
-    (stall) =>
+    (stall) => {
+      if (state.current.mode !== 'walk') return;
+      if (stall.id === ARCADE_STALL_ID && nearRef.current === ARCADE_STALL_ID) return startPlaying();
       walkTo(stall.approach.x, stall.approach.z, {
         x: stall.x + Math.sin(stall.facing) * 1.45,
         z: stall.z + Math.cos(stall.facing) * 1.45,
-      }),
+      });
+    },
+    [walkTo, startPlaying]
+  );
+
+  // Walk to the cushion's edge, facing the bonsai; sitting is a separate step.
+  const onSelectZen = useCallback(() => {
+    if (state.current.mode !== 'walk') return;
+    const dx = ZEN.cushion.x - ZEN.bonsai.x;
+    const dz = ZEN.cushion.z - ZEN.bonsai.z;
+    const d = Math.hypot(dx, dz);
+    walkTo(ZEN.cushion.x + (dx / d) * 0.9, ZEN.cushion.z + (dz / d) * 0.9, ZEN.bonsai);
+  }, [walkTo]);
+
+  const onSelectTwin = useCallback(() => {
+    if (state.current.mode !== 'walk') return;
+    walkTo(TWIN.front.x, TWIN.front.z, { x: TWIN.x, z: TWIN.z });
+  }, [walkTo]);
+
+  // Walk up to a rock's tablet and face the rocks.
+  const onSelectExperience = useCallback(
+    (g) => {
+      if (state.current.mode !== 'walk') return;
+      walkTo(g.front.x, g.front.z, { x: g.x, z: g.z });
+    },
     [walkTo]
   );
 
@@ -331,42 +667,133 @@ export default function GardenPage() {
     setHasMoved(true);
   }, []);
 
+  // Touch while playing: tap to start, tap a half of the screen or swipe to
+  // switch lanes. A mouse click starts or restarts, like on /arcade.
+  const onPlayPointerDown = (e) => {
+    swipe.current = { x: e.clientX };
+  };
+  const onPlayPointerUp = (e) => {
+    if (!swipe.current || justEntered.current) return;
+    const dx = e.clientX - swipe.current.x;
+    swipe.current = null;
+    const gameState = game.getState();
+    if (e.pointerType === 'mouse' || gameState === 'start' || gameState === 'gameOver') {
+      game.input('start');
+      return;
+    }
+    if (Math.abs(dx) > 30) game.input(dx < 0 ? 'left' : 'right');
+    else game.input(e.clientX < window.innerWidth / 2 ? 'left' : 'right');
+  };
+
+  const walking = mode === 'walk';
   const nearSocials = near === SOCIALS_BOARD.id;
+  const nearZen = near === ZEN.id;
+  const nearTwin = near === TWIN.id;
   const nearStall = near && STALLS.find((s) => s.id === near);
+  const nearExp = near && EXPERIENCE.find((g) => g.id === near);
+  const nearArcade = near === ARCADE_STALL_ID;
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
   return (
     <Stage>
       <FullScreen />
-      <Canvas
-        dpr={[1, 1.75]}
-        camera={{ fov: 50, near: 0.1, far: 200, position: [SPAWN.x, 22, SPAWN.z + 22] }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-        onCreated={() => {
-          setReady(true);
-          requestAnimationFrame(() => performance.mark('garden-first-frame'));
-        }}
-      >
-        <GardenScene onGroundPointer={onGroundPointer} />
-        <Stalls state={state} onNearChange={setNear} onSelect={onSelectStall} onSelectSocials={onSelectSocials} />
-        <Walker state={state} />
-        <FollowCamera state={state} />
-        {debug && <DebugProbe output={debugOutput} />}
-      </Canvas>
+      {fontReady && (
+        <Canvas
+          dpr={[1, 1.75]}
+          camera={{ fov: 50, near: 0.1, far: 200, position: [SPAWN.x, 22, SPAWN.z + 22] }}
+          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          onCreated={() => {
+            setReady(true);
+            requestAnimationFrame(() => performance.mark('garden-first-frame'));
+          }}
+        >
+          <GardenScene onGroundPointer={onGroundPointer} />
+          <Stalls
+            state={state}
+            game={game}
+            mode={mode}
+            onNearChange={setNear}
+            onSelect={onSelectStall}
+            onSelectSocials={onSelectSocials}
+            onSelectZen={onSelectZen}
+            onSelectTwin={onSelectTwin}
+          />
+          <Walker state={state} />
+          <SoccerBall state={state} onGoal={celebrate} />
+          <Goal />
+          <ExperienceStones state={state} onSelect={onSelectExperience} />
+          <FollowCamera state={state} />
+          {debug && <DebugProbe output={debugOutput} />}
+        </Canvas>
+      )}
+      {siu && (
+        <Siu key={goals} aria-live="polite">
+          SIUUUUUUU
+          <small>{goals === 1 ? 'GOAL' : `GOAL ${goals}`}</small>
+        </Siu>
+      )}
       <Loading style={{ opacity: ready ? 0 : 1 }}>Opening the garden gate…</Loading>
 
       <TopBar>
-        <Back href="/">
+        <Back href="/" className={walking ? undefined : 'compact'}>
           <span className="short">← Portfolio</span>
           <b className="full-name">Satyavrat Gaur</b>
           <span className="full">← Classic portfolio</span>
         </Back>
-        <Pill href="/arcade">Arcade</Pill>
+        {mode === 'play' ? (
+          <span style={{ display: 'flex', gap: 8 }}>
+            <Pill as="button" onClick={() => setMuted((m) => !m)} aria-pressed={muted}>
+              {muted ? 'Sound off' : 'Sound on'}
+            </Pill>
+            <Pill as="button" onClick={stopPlaying}>
+              {touch ? 'Step back' : 'Step back · Esc'}
+            </Pill>
+          </span>
+        ) : (
+          <Pill href="/arcade">Arcade</Pill>
+        )}
       </TopBar>
 
-      {nearSocials ? (
+      {mode === 'play' && (
+        <>
+          <PlayLayer onPointerDown={onPlayPointerDown} onPointerUp={onPlayPointerUp} />
+          <PlayHint>
+            {touch ? (
+              'Tap to start. Tap left or right, or swipe, to switch lanes.'
+            ) : (
+              <>
+                <kbd>Space</kbd> start · <kbd>←</kbd>
+                <kbd>→</kbd> switch lanes · <kbd>↑</kbd> boost · <kbd>Esc</kbd> step back
+              </>
+            )}
+          </PlayHint>
+        </>
+      )}
+
+      {mode === 'sit' && (
+        <ChantPanel
+          chantId={chantId}
+          onSelect={chooseChant}
+          onStand={standUp}
+          muted={muted}
+          onToggleMute={() => setMuted((m) => !m)}
+          touch={touch}
+        />
+      )}
+
+      {!walking ? null : nearTwin ? (
+        <TwinChat messages={twinMessages} pending={twinPending} onSend={sendToTwin} inputRef={twinInput} />
+      ) : nearZen ? (
+        <Card key="zen">
+          <h2 className="display">The zen lawn</h2>
+          <p>Sit on the cushion, listen, and read one of four chants: the Gita, Psalm 23, the Heart Sutra, or simply strings.</p>
+          <Action onClick={sitDown}>
+            Sit a while{!touch && <kbd>Enter</kbd>}
+          </Action>
+        </Card>
+      ) : nearSocials ? (
         <Card key="socials">
-          <h2>Find me online</h2>
+          <h2 className="display">Find me online</h2>
           <Socials>
             {SOCIALS_BOARD.profiles.map((profile) => {
               const Icon = getIcon(profile.icon);
@@ -384,42 +811,103 @@ export default function GardenPage() {
             })}
           </Socials>
         </Card>
+      ) : nearExp ? (
+        <Card key={nearExp.id} className={details ? 'details' : undefined}>
+          <div className="label">{nearExp.kind.toUpperCase()}</div>
+          <h2>{nearExp.name}</h2>
+          <p>{nearExp.degree || nearExp.years}</p>
+          {nearExp.roles.map((role, i) => (
+            <div className="role" key={role.title + role.duration}>
+              <b>{role.title}</b>
+              <span>{role.duration}</span>
+              {(details || i === 0) && (
+                <p className={details ? 'summary' : 'summary clamped'}>{role.description}</p>
+              )}
+              {details && role.link && (
+                <a href={role.link} target="_blank" rel="noopener noreferrer">
+                  {role.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+                </a>
+              )}
+            </div>
+          ))}
+          {nearExp.roles.length > 0 && (
+            <div className="row">
+              <Action onClick={() => setDetails((d) => !d)}>
+                {details ? 'Show less' : 'Read more'}
+                {!touch && <kbd>{details ? 'Esc' : 'Enter'}</kbd>}
+              </Action>
+            </div>
+          )}
+        </Card>
       ) : nearStall ? (
-        <Card key={nearStall.id}>
+        <Card key={nearStall.id} className={details ? 'details' : undefined}>
+          {thumbFor(nearStall.image) && (
+            <Thumb
+              className={details ? 'thumb whole' : 'thumb'}
+              href={images[nearStall.image]}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open the full picture"
+            >
+              <img src={thumbFor(nearStall.image)} alt={`${name}: a picture of the project`} />
+            </Thumb>
+          )}
           <h2>{name}</h2>
           {rest.length > 0 && <p>{rest.join(' - ')}</p>}
+          {(details ? nearStall.paragraphs : nearStall.paragraphs.slice(0, 1)).map((para) => (
+            <p key={para} className={details ? 'summary' : 'summary clamped'}>
+              {para}
+            </p>
+          ))}
           <ul>
             {nearStall.technologies.map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>
-          {nearStall.link ? (
-            <a href={nearStall.link} target="_blank" rel="noopener noreferrer">
-              Visit {name} ↗
-            </a>
-          ) : (
-            <a href="/">Read more on the classic portfolio →</a>
-          )}
+          <div className="row">
+            {nearArcade ? (
+              <>
+                <Action onClick={startPlaying}>
+                  Play {name}
+                  {!touch && <kbd>Enter</kbd>}
+                </Action>
+                {nearStall.link && (
+                  <a href={nearStall.link} target="_blank" rel="noopener noreferrer">
+                    Play it full-size ↗
+                  </a>
+                )}
+              </>
+            ) : nearStall.link ? (
+              <Action as="a" className="action" href={nearStall.link} target="_blank" rel="noopener noreferrer">
+                Open {hostOf(nearStall.link)} ↗{!touch && <kbd>Enter</kbd>}
+              </Action>
+            ) : (
+              <Action onClick={() => setDetails((d) => !d)}>
+                {details ? 'Show less' : 'Read more'}
+                {!touch && <kbd>{details ? 'Esc' : 'Enter'}</kbd>}
+              </Action>
+            )}
+          </div>
         </Card>
       ) : (
         ready && (
           <Hint style={{ opacity: hasMoved ? 0 : 1 }}>
             {touch ? (
-              'Tap the ground to walk, and the button to jump. Each stall along the path is one of my projects.'
+              'Tap the ground to walk, and the button to jump. Each stall is one of my projects; the far corners hold a zen lawn and my digital twin.'
             ) : (
               <>
                 Walk with <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
                 <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. Each stall along the path is one
-                of my projects.
+                of my projects; the far corners hold a zen lawn and my digital twin.
               </>
             )}
           </Hint>
         )
       )}
       {/* hidden while a card is open, so it never covers the card's links */}
-      {touch && ready && !near && (
+      {touch && ready && walking && !near && (
         <JumpButton onPointerDown={jump} aria-label="Jump">
           Jump
         </JumpButton>
