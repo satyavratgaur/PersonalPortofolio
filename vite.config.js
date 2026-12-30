@@ -12,8 +12,8 @@ export default defineConfig({
   },
   optimizeDeps: {
     esbuildOptions: { loader: { '.js': 'jsx' } },
-    // Pre-bundle the 3D libraries up front: discovering them only when a
-    // lazy scene loads made the dev server serve two copies of React.
+    // Pre-bundle the 3D libraries up front, so opening a lazy 3D page for the
+    // first time doesn't make the dev server re-optimize and reload.
     include: ['three', '@react-three/fiber'],
   },
   resolve: { dedupe: ['react', 'react-dom'] },
