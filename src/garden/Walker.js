@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { SPAWN, groundHeight, isBlocked } from './layout';
+import { walkerHead } from './occlusion';
 
 const SPEED = 4.2; // m/s
 const TURN_RATE = 12;
@@ -165,6 +166,7 @@ export default function Walker({ state }) {
 
     const g = group.current;
     g.position.set(pos.x, groundHeight(pos.x, pos.z), pos.z);
+    walkerHead.set(pos.x, g.position.y + 1.2, pos.z);
     g.rotation.y = facing.current;
   });
 

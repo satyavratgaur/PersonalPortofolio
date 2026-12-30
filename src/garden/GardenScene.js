@@ -11,6 +11,7 @@ import {
   ROCK_GROUPS,
   TREES,
 } from './layout';
+import { distanceToSegment, walkerHead, withInstanceOpacity } from './occlusion';
 
 // The garden at dusk, built from low-poly shapes in code. Anything repeated
 // (stones, fence posts, rocks, trees, lanterns) is one InstancedMesh, so the
@@ -53,7 +54,7 @@ const useDisposable = (factory) => {
 };
 
 // One InstancedMesh from a list of { position, rotation, scale } transforms.
-function Instances({ geometry, material, items, color }) {
+function Instances({ geometry, material, items }) {
   const ref = useRef();
   useLayoutEffect(() => {
     const m = new THREE.Matrix4();
@@ -217,27 +218,33 @@ function Fence() {
   );
 }
 
+// The gate fades out while the camera is just behind it, so its beams never
+// fill the screen as the visitor walks in.
 function Torii() {
-  const red = <meshStandardMaterial color={COLORS.torii} roughness={0.6} />;
+  const red = useDisposable(() => new THREE.MeshStandardMaterial({ color: COLORS.torii, roughness: 0.6, transparent: true }));
+  const dark = useDisposable(() => new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 0.6, transparent: true }));
+  useFrame(({ camera }, delta) => {
+    const behind = camera.position.z - 18.6;
+    const want = behind > -1.5 && behind < 4.8 && Math.abs(camera.position.x) < 6 ? 0.12 : 1;
+    const next = red.opacity + (want - red.opacity) * Math.min(1, delta * 6);
+    red.opacity = dark.opacity = next;
+    red.depthWrite = dark.depthWrite = next > 0.95;
+  });
   return (
     <group position={[0, 0, 18.6]}>
       {[-2.1, 2.1].map((x) => (
-        <mesh key={x} position={[x, 1.7, 0]}>
+        <mesh key={x} position={[x, 1.7, 0]} material={red}>
           <cylinderGeometry args={[0.16, 0.19, 3.4, 10]} />
-          {red}
         </mesh>
       ))}
-      <mesh position={[0, 3.55, 0]}>
+      <mesh position={[0, 3.55, 0]} material={dark}>
         <boxGeometry args={[5.6, 0.26, 0.36]} />
-        <meshStandardMaterial color="#2a1a16" roughness={0.6} />
       </mesh>
-      <mesh position={[0, 3.3, 0]}>
+      <mesh position={[0, 3.3, 0]} material={red}>
         <boxGeometry args={[5.0, 0.22, 0.3]} />
-        {red}
       </mesh>
-      <mesh position={[0, 2.75, 0]}>
+      <mesh position={[0, 2.75, 0]} material={red}>
         <boxGeometry args={[4.6, 0.16, 0.2]} />
-        {red}
       </mesh>
     </group>
   );
@@ -247,9 +254,18 @@ function Torii() {
 
 function Trees() {
   const trunk = useDisposable(() => new THREE.CylinderGeometry(0.12, 0.2, 2.2, 6));
-  const canopy = useDisposable(() => new THREE.IcosahedronGeometry(1, 0));
+  const canopy = useDisposable(() => {
+    const g = new THREE.IcosahedronGeometry(1, 0);
+    // one opacity per canopy piece (4 per tree), so a single tree can fade
+    g.setAttribute('instanceOpacity', new THREE.InstancedBufferAttribute(new Float32Array(TREES.length * 4).fill(1), 1));
+    return g;
+  });
   const trunkMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: COLORS.trunk, roughness: 0.9 }));
-  const canopyMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, flatShading: true }));
+  const canopyMat = useDisposable(() =>
+    withInstanceOpacity(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8, flatShading: true }))
+  );
+  const opacity = useRef(new Float32Array(TREES.length).fill(1));
+  const center = useRef(new THREE.Vector3());
   const { trunks, blossoms } = useMemo(() => {
     const t = [];
     const b = [];
@@ -271,6 +287,25 @@ function Trees() {
     });
     return { trunks: t, blossoms: b };
   }, []);
+
+  // Fade a tree's whole canopy when it stands between the camera and the walker.
+  const opacityAttr = canopy.getAttribute('instanceOpacity');
+  useFrame(({ camera }, delta) => {
+    let changed = false;
+    TREES.forEach((tree, i) => {
+      center.current.set(tree.x, 2.4 * tree.s, tree.z);
+      const blocks = distanceToSegment(center.current, camera.position, walkerHead) < 1.5 * tree.s;
+      const want = blocks ? 0.18 : 1;
+      const cur = opacity.current[i];
+      if (Math.abs(want - cur) < 0.005) return;
+      const next = cur + (want - cur) * Math.min(1, delta * 7);
+      opacity.current[i] = next;
+      for (let k = 0; k < 4; k++) opacityAttr.array[i * 4 + k] = next;
+      changed = true;
+    });
+    if (changed) opacityAttr.needsUpdate = true;
+  });
+
   return (
     <>
       <Instances geometry={trunk} material={trunkMat} items={trunks} />

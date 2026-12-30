@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { STALLS } from './layout';
+import { distanceToSegment, walkerHead } from './occlusion';
 
 // A small wooden pavilion per project, with a sign facing the path. When the
 // walker comes near, the stall's lantern brightens and its sign lifts.
@@ -106,11 +107,20 @@ function Stall({ stall, near, onSelect }) {
   const sign = useRef();
   const lantern = useRef();
   const trim = useRef();
+  const roof = useRef();
+  const roofCenter = useMemo(() => new THREE.Vector3(stall.x, 2.5, stall.z), [stall]);
   const texture = useMemo(() => drawSign(stall), [stall]);
   useEffect(() => () => texture.dispose(), [texture]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const k = Math.min(1, delta * 6);
+    // fade the roof when it stands between the camera and the walker
+    if (roof.current) {
+      const m = roof.current.material;
+      const blocks = distanceToSegment(roofCenter, camera.position, walkerHead) < 1.9;
+      m.opacity += ((blocks ? 0.2 : 1) - m.opacity) * Math.min(1, delta * 7);
+      m.depthWrite = m.opacity > 0.95;
+    }
     const on = near.current === stall.id;
     if (sign.current) sign.current.position.y += ((on ? 1.55 : 1.35) - sign.current.position.y) * k;
     if (lantern.current) {
@@ -160,9 +170,9 @@ function Stall({ stall, near, onSelect }) {
         <meshStandardMaterial color={WOOD} emissive={GLOW} emissiveIntensity={0} roughness={0.7} />
       </mesh>
       {/* pitched roof: a four-sided pyramid, flattened */}
-      <mesh position={[0, 2.75, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.55, 1]}>
+      <mesh ref={roof} position={[0, 2.75, 0]} rotation={[0, Math.PI / 4, 0]} scale={[1, 0.55, 1]}>
         <coneGeometry args={[2.35, 1.6, 4]} />
-        <meshStandardMaterial color={ROOF} roughness={0.8} flatShading />
+        <meshStandardMaterial color={ROOF} roughness={0.8} flatShading transparent />
       </mesh>
       {/* counter */}
       <mesh position={[0, 0.7, 0.55]}>

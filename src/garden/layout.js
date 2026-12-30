@@ -82,7 +82,8 @@ export const STALLS = projects.map((project, i) => {
 
 // ---- scenery --------------------------------------------------------------
 
-// Cherry trees between the stalls, outside the loop, and a few inside.
+// Cherry trees between the stalls and in the corners, all outside the loop:
+// inside it they'd sit between the camera and the stall you're facing.
 const trees = [];
 for (let i = 0; i < STALLS.length - 1; i++) {
   const theta = deg(40) + (i * deg(320)) / (STALLS.length - 1);
@@ -92,10 +93,6 @@ for (let i = 0; i < STALLS.length - 1; i++) {
     s: 0.9 + rand() * 0.35,
   });
 }
-[28, 152, 208, 332].forEach((d) => {
-  const p = loopPoint(deg(d));
-  trees.push({ x: p.x * 0.72, z: p.z * 0.72, s: 0.8 + rand() * 0.3 });
-});
 [[-16.5, 16.2], [16.5, 16.2], [-16.8, -16.5], [16.8, -16.6]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
 
