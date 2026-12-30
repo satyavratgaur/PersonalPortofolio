@@ -5,27 +5,41 @@ import { SPAWN, groundHeight, isBlocked } from './layout';
 import { walkerHead } from './occlusion';
 
 const SPEED = 4.2; // m/s
+const JUMP_SPEED = 4.6; // m/s up: about 0.9 m high, 0.75 s in the air
+const GRAVITY = 12;
 const TURN_RATE = 12;
 const ARRIVE_DISTANCE = 0.18;
 
 const PURPLE = '#790ECB';
 
-// Moves the walker one frame: toward `dir` (a unit vector or zero). Slides
-// along obstacles instead of stopping dead, by trying each axis on its own.
+// Moves the walker one frame by (dx, dz). If that's blocked, it tries
+// steering a little to either side (up to about 80°), so it walks round small
+// obstacles like lanterns and rocks instead of stopping dead, then falls back
+// to sliding along one axis.
+const STEER_ANGLES = [0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
 const moveWithCollisions = (pos, dx, dz) => {
-  const nx = pos.x + dx;
-  const nz = pos.z + dz;
-  if (!isBlocked(nx, nz)) {
-    pos.x = nx;
-    pos.z = nz;
+  if (!isBlocked(pos.x + dx, pos.z + dz)) {
+    pos.x += dx;
+    pos.z += dz;
     return true;
   }
-  if (dx && !isBlocked(nx, pos.z)) {
-    pos.x = nx;
+  for (const a of STEER_ANGLES) {
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const rx = dx * c - dz * sn;
+    const rz = dx * sn + dz * c;
+    if (!isBlocked(pos.x + rx, pos.z + rz)) {
+      pos.x += rx;
+      pos.z += rz;
+      return true;
+    }
+  }
+  if (dx && !isBlocked(pos.x + dx, pos.z)) {
+    pos.x += dx;
     return true;
   }
-  if (dz && !isBlocked(pos.x, nz)) {
-    pos.z = nz;
+  if (dz && !isBlocked(pos.x, pos.z + dz)) {
+    pos.z += dz;
     return true;
   }
   return false;
@@ -70,7 +84,7 @@ function Figure({ parts }) {
         </mesh>
       </group>
       {/* soft shadow */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+      <mesh ref={(el) => (parts.current.shadow = el)} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[0.32, 16]} />
         <meshBasicMaterial color="#000" transparent opacity={0.25} depthWrite={false} />
       </mesh>
@@ -85,6 +99,8 @@ export default function Walker({ state }) {
   const facing = useRef(Math.PI); // face north, into the garden
   const phase = useRef(0);
   const stuckFor = useRef(0);
+  const jumpY = useRef(0);
+  const vy = useRef(0);
   const progress = useRef({ target: null, best: Infinity });
 
   useFrame((_, rawDelta) => {
@@ -143,6 +159,20 @@ export default function Walker({ state }) {
     }
     s.moving = moving;
 
+    // Jump: Space (or the jump button) launches only from the ground. Jumps
+    // are for fun; collisions stay on the ground plane, so you can't hop over
+    // rocks or the fence.
+    if (s.jumpRequest) {
+      s.jumpRequest = false;
+      if (jumpY.current === 0) vy.current = JUMP_SPEED;
+    }
+    if (jumpY.current > 0 || vy.current > 0) {
+      vy.current -= GRAVITY * delta;
+      jumpY.current = Math.max(0, jumpY.current + vy.current * delta);
+      if (jumpY.current === 0) vy.current = 0;
+    }
+    const airborne = jumpY.current > 0;
+
     // after walking to a stall, turn to face it
     if (!moving && !s.target && s.focus) {
       const want = Math.atan2(s.focus.x - pos.x, s.focus.z - pos.z);
@@ -158,14 +188,20 @@ export default function Walker({ state }) {
     const ease = (obj, value) => {
       if (obj) obj.rotation.x += (value - obj.rotation.x) * Math.min(1, delta * 14);
     };
-    ease(p.leg0, swing);
-    ease(p.leg1, -swing);
-    ease(p.arm0, -swing * 0.8);
-    ease(p.arm1, swing * 0.8);
-    if (p.body) p.body.position.y = moving ? Math.abs(Math.sin(phase.current)) * 0.05 : 0;
+    // in the air: legs tuck, arms go up
+    ease(p.leg0, airborne ? -0.7 : swing);
+    ease(p.leg1, airborne ? 0.4 : -swing);
+    ease(p.arm0, airborne ? -2.6 : -swing * 0.8);
+    ease(p.arm1, airborne ? -2.6 : swing * 0.8);
+    if (p.body) p.body.position.y = moving && !airborne ? Math.abs(Math.sin(phase.current)) * 0.05 : 0;
 
     const g = group.current;
-    g.position.set(pos.x, groundHeight(pos.x, pos.z), pos.z);
+    g.position.set(pos.x, groundHeight(pos.x, pos.z) + jumpY.current, pos.z);
+    if (p.shadow) {
+      // the shadow stays on the ground and shrinks as the walker rises
+      p.shadow.position.y = 0.02 - jumpY.current;
+      p.shadow.scale.setScalar(1 - Math.min(0.5, jumpY.current * 0.5));
+    }
     walkerHead.set(pos.x, g.position.y + 1.2, pos.z);
     g.rotation.y = facing.current;
   });

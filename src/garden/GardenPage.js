@@ -4,7 +4,8 @@ import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
-import { SPAWN, STALLS } from './layout';
+import { SOCIALS_BOARD, SPAWN, STALLS } from './layout';
+import { getIcon } from '../assets';
 
 const KEYS = {
   ArrowUp: 'up',
@@ -143,6 +144,47 @@ const Card = styled.div`
   a:hover { text-decoration: underline; }
 `;
 
+// The socials card's links: icon, network and handle, in a two-column grid.
+const Socials = styled.ul`
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px !important;
+  li { border: 0 !important; padding: 0 !important; }
+  a {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    margin: 0 !important;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(232, 201, 160, 0.35);
+    color: #f4ead8 !important;
+    font: 600 13px 'Muli', sans-serif !important;
+  }
+  a:hover { border-color: var(--brand); background: rgba(255, 255, 255, 0.06); text-decoration: none !important; }
+  svg { flex: none; }
+  svg path { fill: #f4ead8; }
+  a:hover svg path { fill: var(--brand); }
+  span { display: flex; flex-direction: column; line-height: 1.25; }
+  b { font: 700 14px 'Muli', sans-serif; color: #fff; }
+`;
+
+const JumpButton = styled.button`
+  position: absolute;
+  right: 18px;
+  bottom: 110px; /* clear of the hint, within thumb reach */
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 217, 176, 0.6);
+  background: rgba(20, 16, 40, 0.5);
+  color: #fff;
+  font: 800 13px 'Muli', sans-serif;
+  backdrop-filter: blur(6px);
+  touch-action: manipulation;
+  &:active { background: rgba(121, 14, 203, 0.55); }
+`;
+
 const Debug = styled.pre`
   position: absolute;
   left: 12px;
@@ -168,7 +210,10 @@ const Loading = styled.div`
   transition: opacity 700ms;
 `;
 
-const isTouchDevice = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+// ?touch forces the touch layout (tap hint, jump button) for testing on a desktop.
+const isTouchDevice = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(pointer: coarse)').matches || new URLSearchParams(window.location.search).has('touch'));
 const debugEnabled = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('debug');
 
 // Frame rate, memory and draw calls, written straight to the DOM twice a
@@ -222,6 +267,14 @@ export default function GardenPage() {
   useEffect(() => {
     const set = (e, down) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        if (down && !e.repeat) {
+          state.current.jumpRequest = true;
+          setHasMoved(true);
+        }
+        return;
+      }
       const key = KEYS[e.key];
       if (!key) return;
       e.preventDefault();
@@ -266,6 +319,19 @@ export default function GardenPage() {
     [walkTo]
   );
 
+  // Walk up to the socials board and face it.
+  const onSelectSocials = useCallback(
+    () => walkTo(SOCIALS_BOARD.approach.x, SOCIALS_BOARD.approach.z, { x: SOCIALS_BOARD.x, z: SOCIALS_BOARD.z }),
+    [walkTo]
+  );
+
+  const jump = useCallback((e) => {
+    e.stopPropagation();
+    state.current.jumpRequest = true;
+    setHasMoved(true);
+  }, []);
+
+  const nearSocials = near === SOCIALS_BOARD.id;
   const nearStall = near && STALLS.find((s) => s.id === near);
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
@@ -282,7 +348,7 @@ export default function GardenPage() {
         }}
       >
         <GardenScene onGroundPointer={onGroundPointer} />
-        <Stalls state={state} onNearChange={setNear} onSelect={onSelectStall} />
+        <Stalls state={state} onNearChange={setNear} onSelect={onSelectStall} onSelectSocials={onSelectSocials} />
         <Walker state={state} />
         <FollowCamera state={state} />
         {debug && <DebugProbe output={debugOutput} />}
@@ -298,7 +364,27 @@ export default function GardenPage() {
         <Pill href="/arcade">Arcade</Pill>
       </TopBar>
 
-      {nearStall ? (
+      {nearSocials ? (
+        <Card key="socials">
+          <h2>Find me online</h2>
+          <Socials>
+            {SOCIALS_BOARD.profiles.map((profile) => {
+              const Icon = getIcon(profile.icon);
+              return (
+                <li key={profile.icon}>
+                  <a href={profile.link} target="_blank" rel="noopener noreferrer" style={{ '--brand': profile.color }}>
+                    {Icon && <Icon width={20} height={20} />}
+                    <span>
+                      <b>{profile.name}</b>
+                      {profile.handle}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </Socials>
+        </Card>
+      ) : nearStall ? (
         <Card key={nearStall.id}>
           <h2>{name}</h2>
           {rest.length > 0 && <p>{rest.join(' - ')}</p>}
@@ -319,17 +405,24 @@ export default function GardenPage() {
         ready && (
           <Hint style={{ opacity: hasMoved ? 0 : 1 }}>
             {touch ? (
-              'Tap the ground to walk. Each stall along the path is one of my projects.'
+              'Tap the ground to walk, and the button to jump. Each stall along the path is one of my projects.'
             ) : (
               <>
                 Walk with <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> or the arrow keys, or click the ground. Each stall along the path is one of my projects.
+                <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. Each stall along the path is one
+                of my projects.
               </>
             )}
           </Hint>
         )
+      )}
+      {/* hidden while a card is open, so it never covers the card's links */}
+      {touch && ready && !near && (
+        <JumpButton onPointerDown={jump} aria-label="Jump">
+          Jump
+        </JumpButton>
       )}
       {debug && <Debug ref={debugOutput}>measuring…</Debug>}
     </Stage>
