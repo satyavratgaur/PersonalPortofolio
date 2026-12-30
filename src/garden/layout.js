@@ -62,15 +62,20 @@ export const PATH_STONES = stones;
 const projects = config.mainContent.projects;
 const STALL_SETBACK = 3.3;
 export const STALL_RADIUS = 1.7;
+// The spot straight across from the gate belongs to the soccer goal, so the
+// three stalls to its left stand a little further round than even spacing
+// would put them.
+const NUDGE = { CreditCard: 20, handigit: 5, homomorphicEncryption: 2 }; // degrees
 export const STALLS = projects.map((project, i) => {
   // spread from 36° to 324°, leaving the area by the gate for the socials board
-  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1);
+  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1) + deg(NUDGE[project.id] || 0);
   const pathPoint = loopPoint(theta);
   const x = (LOOP.rx + STALL_SETBACK) * Math.sin(theta);
   const z = (LOOP.rz + STALL_SETBACK) * Math.cos(theta);
   const facing = Math.atan2(pathPoint.x - x, pathPoint.z - z);
   return {
     id: project.id,
+    theta,
     title: project.headline,
     technologies: project.technologies.map((t) => t.stack),
     link: project.projectDescription && project.projectDescription.Link,
@@ -193,7 +198,7 @@ sidePath(throughGap(TWIN, STALLS[2], STALLS[3]), TWIN, TWIN.r + 0.6);
 // inside it they'd sit between the camera and the stall you're facing.
 const trees = [];
 for (let i = 0; i < STALLS.length - 1; i++) {
-  const theta = deg(54) + (i * deg(288)) / (STALLS.length - 1);
+  const theta = (STALLS[i].theta + STALLS[i + 1].theta) / 2;
   trees.push({
     x: (LOOP.rx + 4.6) * Math.sin(theta),
     z: (LOOP.rz + 4.6) * Math.cos(theta),
@@ -206,10 +211,11 @@ const BEHIND = { [-1]: { x: -18.1, z: -18.0 }, [1]: { x: 18.1, z: -18.0 } };
 trees.forEach((t) => {
   if (t.z < -5 && Math.abs(t.x) > 10) Object.assign(t, BEHIND[Math.sign(t.x)]);
 });
-// A soccer goal stands where the tree between the Car Lanes arcade and the
-// Credit Card stall was, its mouth turned to the garden.
-const goalTree = trees.findIndex((t) => Math.abs(t.x - 4.82) < 0.5 && t.z < -15);
-if (goalTree >= 0) trees.splice(goalTree, 1);
+// The tree between the Car Lanes arcade and the Credit Card stall would crowd
+// the soccer goal: it stands midway between the goal and the arcade.
+trees.forEach((t) => {
+  if (Math.abs(t.x) < 4 && t.z < -15) Object.assign(t, { x: 4.8, z: -15.8 });
+});
 // the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
@@ -233,7 +239,7 @@ export const ROCK_GROUPS = [deg(45), deg(135), deg(225), deg(315)].map((theta) =
 // Each rock group in the sand tells part of my story, with a balloon that
 // rises over it as you come near. From the gate: MGM on the near left,
 // Arizona State University on the near right, Select Portfolio Servicing far
-// right, Thapar University far left. Roles come from portfolioContentConfig; the
+// right, Thapar Institute far left. Roles come from portfolioContentConfig; the
 // degrees from the classic portfolio's sidebar.
 const rolesAt = (org) =>
   config.mainContent.experience
@@ -263,13 +269,13 @@ const EXPERIENCE_AT = {
   },
   [deg(135)]: {
     id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'],
-    colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' },
+    colors: { balloon: '#2f6fd0', board: '#f6f7fb', ink: '#1f3f7a' }, emblem: 'sps',
     roles: rolesAt('Select Portfolio Servicing'),
   },
   [deg(225)]: {
-    id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'],
-    colors: { balloon: '#d43a2f', board: '#f6f7fb', ink: '#9e1f17' },
-    degree: 'BS in ECE, 2017', roles: [],
+    id: 'exp-thapar', kind: 'Studies', name: 'Thapar Institute', short: ['Thapar', 'Institute'],
+    colors: { balloon: '#ffffff', glow: 0.5, board: '#f6f7fb', ink: '#9e1f17' }, emblem: 'ti',
+    degree: 'BS in ECE, 2013 \u2013 2017', years: '2013 \u2013 2017', roles: [],
   },
 };
 ROCK_GROUPS.forEach((g) => {
@@ -278,7 +284,7 @@ ROCK_GROUPS.forEach((g) => {
   const e = EXPERIENCE_AT[key];
   const out = { x: Math.sin(theta), z: Math.cos(theta) };
   Object.assign(g, e, {
-    years: e.degree ? (e.roles.length ? yearsOf(e.roles.map((r) => r.duration)) : e.degree.match(/\d{4}/)[0]) : yearsOf(e.roles.map((r) => r.duration)),
+    years: e.years || yearsOf(e.roles.map((r) => r.duration)),
     front: { x: g.x + out.x * 2.5, z: g.z + out.z * 2.5 },
   });
 });
@@ -290,7 +296,9 @@ export const POND_RIM = Array.from({ length: 34 }, (_, i) => {
   return { x: Math.sin(a) * (POND.r + 0.15), z: Math.cos(a) * (POND.r + 0.15), s: 0.22 + rand() * 0.12, r: rand() * Math.PI };
 }).filter((p) => Math.abs(p.z) > BRIDGE.halfWidth + 0.2); // leave the bridge ends open
 
-export const GOAL = { x: 4.6, z: -15.0, width: 2.6, depth: 1.0, height: 1.25 };
+// A soccer goal straight across the pond from the gate, its mouth turned to
+// the garden.
+export const GOAL = { x: 0, z: -15.0, width: 2.6, depth: 1.0, height: 1.25 };
 GOAL.facing = Math.atan2(-GOAL.x, -GOAL.z); // toward the pond
 // local (across, out of the mouth) to world; out < 0 is inside the net
 GOAL.toWorld = (across, out) => ({
@@ -307,9 +315,10 @@ GOAL.toLocal = (x, z) => {
 };
 GOAL.spot = GOAL.toWorld(0, 3.2); // where the ball comes back to after a goal
 
-// Stone lanterns lining the inside of the loop and the gate path.
+// Stone lanterns lining the inside of the loop and the gate path. None at the
+// far end (168° and 192°): they would stand in front of the goal.
 export const LANTERNS = [
-  ...[12, 52, 128, 168, 192, 232, 308, 348].map((d) => loopPoint(deg(d), 1.3)),
+  ...[12, 52, 128, 232, 308, 348].map((d) => loopPoint(deg(d), 1.3)),
   ...[-1, 1].map((side) => ({ x: side * 1.4, z: 14.6 })),
   ...ZEN.lanterns,
   ...TWIN.lanterns,
@@ -371,14 +380,17 @@ export const isBlocked = (x, z) => {
 };
 
 // Everything the walker can walk up to, measured from its front (where the
-// path is). The page shows a card for whichever is nearest within reach.
+// path is). The page shows a card for whichever is nearest within reach. The
+// rocks are measured from their middle instead, past the raked rings to the
+// edge of the path, so any side of them works: a `zone`, which wins over
+// anything else while the walker is inside it.
 export const POINTS_OF_INTEREST = [
   ...STALLS.map((st) => ({ id: st.id, x: st.x + Math.sin(st.facing) * 1.45, z: st.z + Math.cos(st.facing) * 1.45 })),
   // shorter reach, so its card doesn't cover the walking hint at the start
   { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
   { id: ZEN.id, x: ZEN.cushion.x, z: ZEN.cushion.z, reach: 2.6 },
   { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 3.0 },
-  ...ROCK_GROUPS.map((g) => ({ id: g.id, x: g.front.x, z: g.front.z, reach: 2.0 })),
+  ...ROCK_GROUPS.map((g) => ({ id: g.id, x: g.x, z: g.z, reach: 3.6, zone: true })),
 ];
 
 // The Car Lanes stall holds a playable cabinet instead of a counter.

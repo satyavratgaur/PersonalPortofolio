@@ -225,12 +225,14 @@ export default function Stalls({ state, game, mode, onNearChange, onSelect, onSe
   useFrame(() => {
     const pos = state.current.position;
     let best = null;
-    let bestDist = NEAR_DISTANCE;
+    let bestDist = Infinity;
     POINTS_OF_INTEREST.forEach((p) => {
       const d = Math.hypot(pos.x - p.x, pos.z - p.z);
-      if (d < bestDist && d < (p.reach || NEAR_DISTANCE)) {
+      if (d >= (p.reach || NEAR_DISTANCE)) return;
+      const rank = p.zone ? -1 : d; // inside a zone, that's where you are
+      if (rank < bestDist) {
         best = p.id;
-        bestDist = d;
+        bestDist = rank;
       }
     });
     if (best !== near.current) {

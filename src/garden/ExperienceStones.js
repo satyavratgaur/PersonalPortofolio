@@ -34,6 +34,13 @@ const balloonSign = (g) => {
   return tex;
 };
 
+// Initials painted on a balloon, in heavy serif capitals; `edge` outlines them.
+const INITIALS = {
+  asu: { text: 'ASU', size: 104, color: '#ffc627', edge: '#3d0a1a' },
+  sps: { text: 'SPS', size: 112, color: '#ffffff' },
+  ti: { text: 'TI', size: 150, color: '#d0202a' },
+};
+
 // Emblems painted on the balloon's front.
 const emblemTexture = (kind) => {
   const c = document.createElement('canvas');
@@ -90,17 +97,19 @@ const emblemTexture = (kind) => {
     ctx.moveTo(0, 40);
     ctx.quadraticCurveTo(10, 50, 20, 42);
     ctx.stroke();
-  } else if (kind === 'asu') {
-    // ASU in heavy serif capitals, gold with a dark edge
+  } else if (INITIALS[kind]) {
+    const { text, size, color, edge } = INITIALS[kind];
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '900 104px Georgia, "Times New Roman", serif';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 12;
-    ctx.strokeStyle = '#3d0a1a';
-    ctx.strokeText('ASU', 0, 10);
-    ctx.fillStyle = '#ffc627';
-    ctx.fillText('ASU', 0, 10);
+    ctx.font = `900 ${size}px Georgia, "Times New Roman", serif`;
+    if (edge) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = edge;
+      ctx.strokeText(text, 0, 10);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, 0, 10);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -217,7 +226,7 @@ function Balloon({ g, state, onSelect }) {
           </mesh>
           <mesh position={[0, 1.86, 0]} scale={[1, 1.18, 1]}>
             <sphereGeometry args={[0.58, 24, 18]} />
-            <meshStandardMaterial color={g.colors.balloon} roughness={0.28} metalness={0.05} emissive={g.colors.balloon} emissiveIntensity={0.12} />
+            <meshStandardMaterial color={g.colors.balloon} roughness={0.28} metalness={0.05} emissive={g.colors.balloon} emissiveIntensity={g.colors.glow || 0.12} />
           </mesh>
           {emblem && (
             <mesh position={[0, 1.86, 0.6]}>
