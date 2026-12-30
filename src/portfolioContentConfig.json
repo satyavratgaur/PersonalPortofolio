@@ -512,44 +512,6 @@
           "isExternal": false,
           "Link": ""
         }
-      },
-      {
-        "id": "RDMVS",
-        "headline": "Research Data Management and Visualization System",
-        "technologies": [
-          {
-            "stack": "Web Application"
-          },
-          {
-            "stack": "Python Django"
-          },
-          {
-            "stack": "AWS"
-          },
-          {
-            "stack": "Google Charts"
-          }
-        ],
-        "projectDescription": {
-          "Title": "Research Data Management and Visualization System",
-          "imageURL": "RDMVS.png",
-          "content": [
-            {
-              "para": "Designed a website for retrieval, consolidation and visualization of photovoltaic efficiency research data in a team of 4 members."
-            },
-            {
-              "para": "It is a web platform which will enable clients to create & manage accounts, upload and consolidate data, and visualize their research data through charts, graphs and plot lines"
-            },
-            {
-              "para": "It solves the challenge to consolidate research data collected from different manual sources and represent it "
-            },
-            {
-              "para": "Technologies employed are Python - Django(back-end), HTML / CSS (front end), AWS-S3 and Google charts."
-            }
-          ],
-          "isExternal": false,
-          "Link": ""
-        }
       }
     ]
   }

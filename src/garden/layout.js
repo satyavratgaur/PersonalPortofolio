@@ -62,13 +62,12 @@ export const PATH_STONES = stones;
 const projects = config.mainContent.projects;
 const STALL_SETBACK = 3.3;
 export const STALL_RADIUS = 1.7;
-// The spot straight across from the gate belongs to the soccer goal, so the
-// three stalls to its left stand a little further round than even spacing
-// would put them.
-const NUDGE = { CreditCard: 20, handigit: 5, homomorphicEncryption: 2 }; // degrees
 export const STALLS = projects.map((project, i) => {
-  // spread from 36° to 324°, leaving the area by the gate for the socials board
-  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1) + deg(NUDGE[project.id] || 0);
+  // spread evenly from 36° to 324°, leaving the area by the gate for the
+  // socials board. With an even number of stalls the spot straight across from
+  // the gate (180°) falls in a gap, which is where the soccer goal stands: an
+  // odd number would put a stall on it.
+  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1);
   const pathPoint = loopPoint(theta);
   const x = (LOOP.rx + STALL_SETBACK) * Math.sin(theta);
   const z = (LOOP.rz + STALL_SETBACK) * Math.cos(theta);
@@ -187,9 +186,9 @@ const sidePath = (from, to, stop) => {
     });
   }
 };
-// the zen lawn sits behind the gap between the 6th and 7th stalls, the twin
+// the zen lawn sits behind the gap between the 5th and 6th stalls, the twin
 // behind the gap between the 3rd and 4th
-sidePath(throughGap(ZEN, STALLS[5], STALLS[6]), ZEN, ZEN.r - 0.2);
+sidePath(throughGap(ZEN, STALLS[4], STALLS[5]), ZEN, ZEN.r - 0.2);
 sidePath(throughGap(TWIN, STALLS[2], STALLS[3]), TWIN, TWIN.r + 0.6);
 
 // ---- scenery --------------------------------------------------------------
@@ -211,14 +210,15 @@ const BEHIND = { [-1]: { x: -18.1, z: -18.0 }, [1]: { x: 18.1, z: -18.0 } };
 trees.forEach((t) => {
   if (t.z < -5 && Math.abs(t.x) > 10) Object.assign(t, BEHIND[Math.sign(t.x)]);
 });
-// The tree between the Car Lanes arcade and the Credit Card stall would crowd
-// the soccer goal: it stands midway between the goal and the arcade.
+// The tree straight across from the gate would stand in the soccer goal: it
+// stands on the far side of the Car Lanes arcade instead, clear of both.
 trees.forEach((t) => {
-  if (Math.abs(t.x) < 4 && t.z < -15) Object.assign(t, { x: 4.8, z: -15.8 });
+  if (Math.abs(t.x) < 4 && t.z < -15) Object.assign(t, { x: 8.6, z: -16.8 });
 });
 // the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
+rand(); // there was once a ninth stall and its tree: keeps the rocks' shapes as they were
 
 // Rock groups in the raked sand between the loop and the pond, each with
 // rings raked around it.
@@ -316,9 +316,10 @@ GOAL.toLocal = (x, z) => {
 GOAL.spot = GOAL.toWorld(0, 3.2); // where the ball comes back to after a goal
 
 // Stone lanterns lining the inside of the loop and the gate path. None at the
-// far end (168° and 192°): they would stand in front of the goal.
+// far end (168° and 192°): they would stand in front of the goal. The others
+// stand across from the gaps between stalls.
 export const LANTERNS = [
-  ...[12, 52, 128, 232, 308, 348].map((d) => loopPoint(deg(d), 1.3)),
+  ...[12, 57, 139, 221, 303, 348].map((d) => loopPoint(deg(d), 1.3)),
   ...[-1, 1].map((side) => ({ x: side * 1.4, z: 14.6 })),
   ...ZEN.lanterns,
   ...TWIN.lanterns,
