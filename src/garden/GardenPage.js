@@ -5,7 +5,9 @@ import GardenScene from './GardenScene';
 import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
 import SoccerBall from './SoccerBall';
-import { ARCADE_STALL_ID, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
+import Goal from './Goal';
+import ExperienceStones from './ExperienceStones';
+import { ARCADE_STALL_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
 import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
 import { CHANTS } from './zen/chants';
@@ -164,14 +166,14 @@ const Card = styled.div`
     border-radius: 999px;
     padding: 3px 10px;
   }
-  > a, .row > a:not(.action) {
+  > a:not(.thumb), .row > a:not(.action) {
     display: inline-block;
     margin-top: 14px;
     color: #ffb85c;
     font: 700 14px 'Muli', sans-serif;
     text-decoration: none;
   }
-  > a:hover, .row > a:not(.action):hover { text-decoration: underline; }
+  > a:not(.thumb):hover, .row > a:not(.action):hover { text-decoration: underline; }
   .row { display: flex; flex-wrap: wrap; align-items: center; }
   .summary {
     margin: 10px 0 0;
@@ -186,6 +188,36 @@ const Card = styled.div`
     overflow: hidden;
   }
   .summary + .summary { margin-top: 8px; }
+  .label { font: 800 11px 'Muli', sans-serif; letter-spacing: 0.14em; color: #e0b36a; margin-bottom: 4px; }
+  .role { margin-top: 12px; }
+  .role b { display: block; font: 700 14px 'Muli', sans-serif; color: #fff; }
+  .role span { font: italic 13px Georgia, serif; color: #e8c9a0; }
+  .role .summary { margin-top: 4px; }
+  .role a { display: inline-block; margin-top: 4px; color: #ffb85c; font: 700 13px 'Muli', sans-serif; text-decoration: none; }
+`;
+
+// "SIUUUUUUU": a goal celebration that bursts in, holds, and fades away.
+const siuIn = keyframes`
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(-8deg); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(-3deg); }
+  24% { transform: translate(-50%, -50%) scale(0.96) rotate(-4deg); }
+  32% { transform: translate(-50%, -50%) scale(1) rotate(-4deg); }
+  80% { opacity: 1; transform: translate(-50%, -54%) scale(1.04) rotate(-4deg); }
+  100% { opacity: 0; transform: translate(-50%, -64%) scale(1.1) rotate(-4deg); }
+`;
+const Siu = styled.div`
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  pointer-events: none;
+  white-space: nowrap;
+  font: italic 900 clamp(48px, 11vw, 140px) 'Muli', sans-serif;
+  letter-spacing: 0.02em;
+  color: #fff;
+  -webkit-text-stroke: 3px #b23a2a;
+  text-shadow: 0 6px 0 #ffb85c, 0 14px 30px rgba(0, 0, 0, 0.45);
+  animation: ${siuIn} 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  small { display: block; text-align: center; font: 800 16px 'Muli', sans-serif; letter-spacing: 0.3em; -webkit-text-stroke: 0; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 `;
 
 // A project's picture at the top of its card: a strip while walking past,
@@ -348,6 +380,17 @@ export default function GardenPage() {
   const [near, setNear] = useState(null);
   // the details view of a project with no live link (Enter, or "Read more")
   const [details, setDetails] = useState(false);
+  const [goals, setGoals] = useState(0);
+  const [siu, setSiu] = useState(false);
+  const siuTimer = useRef();
+  const celebrate = useCallback(() => {
+    setGoals((n) => n + 1);
+    setSiu(true);
+    clearTimeout(siuTimer.current);
+    siuTimer.current = setTimeout(() => setSiu(false), 2400);
+    state.current.jumpRequest = true; // the walker leaps too
+  }, []);
+  useEffect(() => () => clearTimeout(siuTimer.current), []);
   useEffect(() => setDetails(false), [near]);
   const [hasMoved, setHasMoved] = useState(false);
   // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
@@ -506,6 +549,12 @@ export default function GardenPage() {
           e.preventDefault();
           twinInput.current.focus();
         } else {
+          // a rock of my experience: read the whole story
+          if (EXPERIENCE.some((g) => g.id === at)) {
+            e.preventDefault();
+            setDetails((d) => !d);
+            return;
+          }
           // a project stall: open the live project, or read about it here
           const stall = STALLS.find((st) => st.id === at);
           if (!stall) return;
@@ -597,6 +646,15 @@ export default function GardenPage() {
     walkTo(TWIN.front.x, TWIN.front.z, { x: TWIN.x, z: TWIN.z });
   }, [walkTo]);
 
+  // Walk up to a rock's tablet and face the rocks.
+  const onSelectExperience = useCallback(
+    (g) => {
+      if (state.current.mode !== 'walk') return;
+      walkTo(g.front.x, g.front.z, { x: g.x, z: g.z });
+    },
+    [walkTo]
+  );
+
   // Walk up to the socials board and face it.
   const onSelectSocials = useCallback(
     () => walkTo(SOCIALS_BOARD.approach.x, SOCIALS_BOARD.approach.z, { x: SOCIALS_BOARD.x, z: SOCIALS_BOARD.z }),
@@ -632,6 +690,7 @@ export default function GardenPage() {
   const nearZen = near === ZEN.id;
   const nearTwin = near === TWIN.id;
   const nearStall = near && STALLS.find((s) => s.id === near);
+  const nearExp = near && EXPERIENCE.find((g) => g.id === near);
   const nearArcade = near === ARCADE_STALL_ID;
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
@@ -660,10 +719,18 @@ export default function GardenPage() {
             onSelectTwin={onSelectTwin}
           />
           <Walker state={state} />
-          <SoccerBall state={state} />
+          <SoccerBall state={state} onGoal={celebrate} />
+          <Goal />
+          <ExperienceStones onSelect={onSelectExperience} />
           <FollowCamera state={state} />
           {debug && <DebugProbe output={debugOutput} />}
         </Canvas>
+      )}
+      {siu && (
+        <Siu key={goals} aria-live="polite">
+          SIUUUUUUU
+          <small>{goals === 1 ? 'GOAL' : `GOAL ${goals}`}</small>
+        </Siu>
       )}
       <Loading style={{ opacity: ready ? 0 : 1 }}>Opening the garden gate…</Loading>
 
@@ -744,11 +811,39 @@ export default function GardenPage() {
             })}
           </Socials>
         </Card>
+      ) : nearExp ? (
+        <Card key={nearExp.id} className={details ? 'details' : undefined}>
+          <div className="label">{nearExp.kind.toUpperCase()}</div>
+          <h2>{nearExp.name}</h2>
+          <p>{nearExp.degree || nearExp.years}</p>
+          {nearExp.roles.map((role, i) => (
+            <div className="role" key={role.title + role.duration}>
+              <b>{role.title}</b>
+              <span>{role.duration}</span>
+              {(details || i === 0) && (
+                <p className={details ? 'summary' : 'summary clamped'}>{role.description}</p>
+              )}
+              {details && role.link && (
+                <a href={role.link} target="_blank" rel="noopener noreferrer">
+                  {role.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')} ↗
+                </a>
+              )}
+            </div>
+          ))}
+          {nearExp.roles.length > 0 && (
+            <div className="row">
+              <Action onClick={() => setDetails((d) => !d)}>
+                {details ? 'Show less' : 'Read more'}
+                {!touch && <kbd>{details ? 'Esc' : 'Enter'}</kbd>}
+              </Action>
+            </div>
+          )}
+        </Card>
       ) : nearStall ? (
         <Card key={nearStall.id} className={details ? 'details' : undefined}>
           {thumbFor(nearStall.image) && (
             <Thumb
-              className={details ? 'whole' : undefined}
+              className={details ? 'thumb whole' : 'thumb'}
               href={images[nearStall.image]}
               target="_blank"
               rel="noopener noreferrer"

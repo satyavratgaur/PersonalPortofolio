@@ -152,8 +152,24 @@ TWIN.facing = Math.atan2(TWIN.front.x - TWIN.x, TWIN.front.z - TWIN.z);
 // stepping stones from the loop to each corner (their own random sequence, so
 // the trees and rocks below keep the shapes they had before these existed)
 const sideRand = seeded(1229);
-const sidePath = (fromTheta, to, stop) => {
-  const from = loopPoint(fromTheta);
+// The walkway runs dead centre between the two stalls either side of it: on
+// the line from the corner through the midpoint of the gap, starting where
+// that line meets the loop.
+const throughGap = (corner, a, b) => {
+  const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+  const ux = mid.x - corner.x;
+  const uz = mid.z - corner.z;
+  const inside = (t) => (corner.x + ux * t) ** 2 / LOOP.rx ** 2 + (corner.z + uz * t) ** 2 / LOOP.rz ** 2 < 1;
+  let lo = 1; // at the gap: outside the loop
+  let hi = 4; // far past it: inside
+  for (let i = 0; i < 30; i++) {
+    const m = (lo + hi) / 2;
+    if (inside(m)) hi = m;
+    else lo = m;
+  }
+  return { x: corner.x + ux * lo, z: corner.z + uz * lo };
+};
+const sidePath = (from, to, stop) => {
   const dx = to.x - from.x;
   const dz = to.z - from.z;
   const length = Math.hypot(dx, dz) - stop;
@@ -166,8 +182,10 @@ const sidePath = (fromTheta, to, stop) => {
     });
   }
 };
-sidePath(deg(222), ZEN, ZEN.r - 0.2);
-sidePath(deg(138), TWIN, TWIN.r + 0.6);
+// the zen lawn sits behind the gap between the 6th and 7th stalls, the twin
+// behind the gap between the 3rd and 4th
+sidePath(throughGap(ZEN, STALLS[5], STALLS[6]), ZEN, ZEN.r - 0.2);
+sidePath(throughGap(TWIN, STALLS[2], STALLS[3]), TWIN, TWIN.r + 0.6);
 
 // ---- scenery --------------------------------------------------------------
 
@@ -188,6 +206,10 @@ const BEHIND = { [-1]: { x: -18.1, z: -18.0 }, [1]: { x: 18.1, z: -18.0 } };
 trees.forEach((t) => {
   if (t.z < -5 && Math.abs(t.x) > 10) Object.assign(t, BEHIND[Math.sign(t.x)]);
 });
+// A soccer goal stands where the tree between the Car Lanes arcade and the
+// Credit Card stall was, its mouth turned to the garden.
+const goalTree = trees.findIndex((t) => Math.abs(t.x - 4.82) < 0.5 && t.z < -15);
+if (goalTree >= 0) trees.splice(goalTree, 1);
 // the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
@@ -206,11 +228,71 @@ export const ROCK_GROUPS = [deg(45), deg(135), deg(225), deg(315)].map((theta) =
   return { x: cx, z: cz, rocks };
 });
 
+// ---- experience: one rock group each --------------------------------------
+
+// Each rock group in the sand tells part of my story, with a carved stone
+// tablet facing the path. From the gate: MGM on the near left, Select
+// Portfolio Servicing on the near right, Arizona State University far right,
+// Thapar University far left. Roles come from portfolioContentConfig; the
+// degrees from the classic portfolio's sidebar.
+const rolesAt = (org) =>
+  config.mainContent.experience
+    .filter((e) => e.headline.includes(org))
+    .map((e) => ({
+      title: e.headline.replace(new RegExp(`(,| at) ${org}.*$`), ''),
+      duration: e.duration,
+      description: e.description,
+      link: e.link || null,
+    }));
+const yearsOf = (durations) => {
+  const years = durations.join(' ').match(/\d{4}/g) || [];
+  const start = Math.min(...years);
+  const end = durations.some((d) => /present/i.test(d)) ? 'now' : Math.max(...years);
+  return start === end ? `${start}` : `${start} \u2013 ${end}`;
+};
+const EXPERIENCE_AT = {
+  [deg(315)]: { id: 'exp-mgm', kind: 'Experience', name: 'MGM Resorts International', short: ['MGM Resorts', 'International'], roles: rolesAt('MGM Resorts International') },
+  [deg(45)]: { id: 'exp-sps', kind: 'Experience', name: 'Select Portfolio Servicing', short: ['Select Portfolio', 'Servicing'], roles: rolesAt('Select Portfolio Servicing') },
+  [deg(135)]: { id: 'exp-asu', kind: 'Studies', name: 'Arizona State University', short: ['Arizona State', 'University'], degree: 'MS in IT, 2020', roles: rolesAt('Arizona State University') },
+  [deg(225)]: { id: 'exp-thapar', kind: 'Studies', name: 'Thapar University', short: ['Thapar', 'University'], degree: 'BS in ECE, 2017', roles: [] },
+};
+ROCK_GROUPS.forEach((g) => {
+  const theta = Math.atan2(g.x / 7.2, g.z / 7.6);
+  const key = Object.keys(EXPERIENCE_AT).find((k) => Math.abs(Math.atan2(Math.sin(k - theta), Math.cos(k - theta))) < 0.1);
+  const e = EXPERIENCE_AT[key];
+  const out = { x: Math.sin(theta), z: Math.cos(theta) };
+  Object.assign(g, e, {
+    years: e.degree ? (e.roles.length ? yearsOf(e.roles.map((r) => r.duration)) : e.degree.match(/\d{4}/)[0]) : yearsOf(e.roles.map((r) => r.duration)),
+    // the tablet stands on the path side of the rocks, facing out to the loop,
+    // a step to one side of where you stand, so you don't hide it
+    tablet: { x: g.x + out.x * 1.6 - out.z * 1.05, z: g.z + out.z * 1.6 + out.x * 1.05, facing: theta },
+    front: { x: g.x + out.x * 2.5, z: g.z + out.z * 2.5 },
+  });
+});
+export const EXPERIENCE = ROCK_GROUPS;
+
 // Stone rim round the pond.
 export const POND_RIM = Array.from({ length: 34 }, (_, i) => {
   const a = (i / 34) * Math.PI * 2;
   return { x: Math.sin(a) * (POND.r + 0.15), z: Math.cos(a) * (POND.r + 0.15), s: 0.22 + rand() * 0.12, r: rand() * Math.PI };
 }).filter((p) => Math.abs(p.z) > BRIDGE.halfWidth + 0.2); // leave the bridge ends open
+
+export const GOAL = { x: 4.6, z: -15.0, width: 2.6, depth: 1.0, height: 1.25 };
+GOAL.facing = Math.atan2(-GOAL.x, -GOAL.z); // toward the pond
+// local (across, out of the mouth) to world; out < 0 is inside the net
+GOAL.toWorld = (across, out) => ({
+  x: GOAL.x + Math.cos(GOAL.facing) * across + Math.sin(GOAL.facing) * out,
+  z: GOAL.z - Math.sin(GOAL.facing) * across + Math.cos(GOAL.facing) * out,
+});
+GOAL.toLocal = (x, z) => {
+  const dx = x - GOAL.x;
+  const dz = z - GOAL.z;
+  return {
+    across: dx * Math.cos(GOAL.facing) - dz * Math.sin(GOAL.facing),
+    out: dx * Math.sin(GOAL.facing) + dz * Math.cos(GOAL.facing),
+  };
+};
+GOAL.spot = GOAL.toWorld(0, 3.2); // where the ball comes back to after a goal
 
 // Stone lanterns lining the inside of the loop and the gate path.
 export const LANTERNS = [
@@ -240,6 +322,14 @@ const circles = [
     return { x: TWIN.x + Math.sin(a) * TWIN.r, z: TWIN.z + Math.cos(a) * TWIN.r, r: 0.18 };
   }),
   { x: TWIN.x, z: TWIN.z, r: 0.7 },
+  // experience tablets
+  ...ROCK_GROUPS.map((g) => ({ x: g.tablet.x, z: g.tablet.z, r: 0.42 })),
+  // the goal: posts, and the net's back and sides as a chain of small circles
+  ...[-1, 1].map((side) => ({ ...GOAL.toWorld((side * GOAL.width) / 2, 0), r: 0.08 })),
+  ...Array.from({ length: 13 }, (_, i) => ({ ...GOAL.toWorld(-GOAL.width / 2 + (i * GOAL.width) / 12, -GOAL.depth), r: 0.1, soft: true })),
+  ...[-1, 1].flatMap((side) =>
+    Array.from({ length: 4 }, (_, i) => ({ ...GOAL.toWorld((side * GOAL.width) / 2, -((i + 1) * GOAL.depth) / 5), r: 0.1, soft: true }))
+  ),
   // torii pillars
   { x: -2.1, z: 18.6, r: 0.3 },
   { x: 2.1, z: 18.6, r: 0.3 },
@@ -277,6 +367,7 @@ export const POINTS_OF_INTEREST = [
   { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
   { id: ZEN.id, x: ZEN.cushion.x, z: ZEN.cushion.z, reach: 2.6 },
   { id: TWIN.id, x: TWIN.front.x, z: TWIN.front.z, reach: 3.0 },
+  ...ROCK_GROUPS.map((g) => ({ id: g.id, x: g.front.x, z: g.front.z, reach: 2.0 })),
 ];
 
 // The Car Lanes stall holds a playable cabinet instead of a counter.

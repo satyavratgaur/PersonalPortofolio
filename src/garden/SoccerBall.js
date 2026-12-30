@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { BRIDGE, COLLIDERS, POND, WALKER_RADIUS, WALK_LIMIT, groundHeight, onBridge } from './layout';
+import { BRIDGE, COLLIDERS, GOAL, POND, WALKER_RADIUS, WALK_LIMIT, groundHeight, onBridge } from './layout';
 
 // A little soccer ball by the gate path. Walk into it to kick it: the harder
 // you're moving, the further it goes. It rolls, slows on the gravel, bounces
@@ -44,7 +44,7 @@ const ballGeometry = () => {
   return g;
 };
 
-export default function SoccerBall({ state }) {
+export default function SoccerBall({ state, onGoal }) {
   const ball = useRef();
   const shadow = useRef();
   const geometry = useMemo(ballGeometry, []);
@@ -123,7 +123,7 @@ export default function SoccerBall({ state }) {
       p.vz = -p.vz * BOUNCE;
     }
     // round obstacles, and the pond's rim (from either side of the bridge)
-    const bounceOff = (cx, cz, r) => {
+    const bounceOff = (cx, cz, r, keep = BOUNCE) => {
       const ox = p.x - cx;
       const oz = p.z - cz;
       const d = Math.hypot(ox, oz);
@@ -134,16 +134,28 @@ export default function SoccerBall({ state }) {
       p.z = cz + nz * (r + R);
       const vn = p.vx * nx + p.vz * nz;
       if (vn < 0) {
-        p.vx -= (1 + BOUNCE) * vn * nx;
-        p.vz -= (1 + BOUNCE) * vn * nz;
+        p.vx -= (1 + keep) * vn * nx;
+        p.vz -= (1 + keep) * vn * nz;
       }
     };
-    for (const c of COLLIDERS) bounceOff(c.x, c.z, c.r);
+    for (const c of COLLIDERS) bounceOff(c.x, c.z, c.r, c.soft ? 0.08 : BOUNCE); // the net swallows the ball
     if (!onBridge(p.x, p.z) && Math.abs(p.z) > BRIDGE.halfWidth - 0.05) bounceOff(POND.x, POND.z, POND.r);
     // the bridge has rails: keep it on the deck
     if (Math.abs(p.x) < BRIDGE.halfLength - 0.3 && Math.abs(p.z) > BRIDGE.halfWidth - R && Math.abs(p.z) < BRIDGE.halfWidth + R) {
       p.z = Math.sign(p.z) * (BRIDGE.halfWidth - R);
       p.vz = -p.vz * BOUNCE;
+    }
+
+    // goal: the whole ball over the line, between the posts, inside the net
+    if (p.resetIn > 0) {
+      p.resetIn -= dt;
+      if (p.resetIn <= 0) Object.assign(p, { x: GOAL.spot.x, z: GOAL.spot.z, y: 0, vx: 0, vz: 0, vy: 0 });
+    } else {
+      const g = GOAL.toLocal(p.x, p.z);
+      if (g.out < -R && g.out > -GOAL.depth && Math.abs(g.across) < GOAL.width / 2 && p.y < GOAL.height) {
+        p.resetIn = 2.6; // then the ball comes back to the spot
+        if (onGoal) onGoal();
+      }
     }
 
     if (!Number.isFinite(p.x + p.z + p.y)) Object.assign(p, { x: START.x, z: START.z, y: 0, vx: 0, vz: 0, vy: 0 });
