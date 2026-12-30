@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { STALLS } from './layout';
+import { POINTS_OF_INTEREST, STALLS } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
+import SocialsBoard from './SocialsBoard';
 
 // A small wooden pavilion per project, with a sign facing the path. When the
 // walker comes near, the stall's lantern brightens and its sign lifts.
@@ -207,20 +208,18 @@ function Stall({ stall, near, onSelect }) {
   );
 }
 
-// Tracks which stall the walker is nearest (within reach) and reports changes.
-export default function Stalls({ state, onNearChange, onSelect }) {
+// Tracks which stall (or the socials board) the walker is nearest, within
+// reach, and reports changes.
+export default function Stalls({ state, onNearChange, onSelect, onSelectSocials }) {
   const near = useRef(null);
   useFrame(() => {
     const pos = state.current.position;
     let best = null;
     let bestDist = NEAR_DISTANCE;
-    STALLS.forEach((s) => {
-      // measure from the sign at the front of the stall, where the path is
-      const fx = s.x + Math.sin(s.facing) * 1.45;
-      const fz = s.z + Math.cos(s.facing) * 1.45;
-      const d = Math.hypot(pos.x - fx, pos.z - fz);
-      if (d < bestDist) {
-        best = s.id;
+    POINTS_OF_INTEREST.forEach((p) => {
+      const d = Math.hypot(pos.x - p.x, pos.z - p.z);
+      if (d < bestDist && d < (p.reach || NEAR_DISTANCE)) {
+        best = p.id;
         bestDist = d;
       }
     });
@@ -229,5 +228,12 @@ export default function Stalls({ state, onNearChange, onSelect }) {
       onNearChange(best);
     }
   });
-  return STALLS.map((stall) => <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect} />);
+  return (
+    <>
+      {STALLS.map((stall) => (
+        <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect} />
+      ))}
+      <SocialsBoard near={near} onSelect={onSelectSocials} />
+    </>
+  );
 }

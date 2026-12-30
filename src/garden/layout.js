@@ -62,7 +62,8 @@ const projects = config.mainContent.projects;
 const STALL_SETBACK = 3.3;
 export const STALL_RADIUS = 1.7;
 export const STALLS = projects.map((project, i) => {
-  const theta = deg(20) + (i * deg(320)) / Math.max(1, projects.length - 1);
+  // spread from 36° to 324°, leaving the area by the gate for the socials board
+  const theta = deg(36) + (i * deg(288)) / Math.max(1, projects.length - 1);
   const pathPoint = loopPoint(theta);
   const x = (LOOP.rx + STALL_SETBACK) * Math.sin(theta);
   const z = (LOOP.rz + STALL_SETBACK) * Math.cos(theta);
@@ -80,13 +81,39 @@ export const STALLS = projects.map((project, i) => {
   };
 });
 
+// ---- socials board --------------------------------------------------------
+
+// An ema board (the wooden plaque board found at shrines) straight ahead
+// through the gate, where the gate path meets the loop: the first thing a
+// visitor sees and walks up to, with one plaque per social profile.
+const SOCIAL_ORDER = ['Linkedin', 'Github', 'Twitter', 'Substack', 'Facebook'];
+export const SOCIALS_BOARD = {
+  id: 'socials',
+  x: 0,
+  z: 9.4,
+  facing: 0, // faces the gate
+  front: { x: 0, z: 10.3 },
+  approach: { x: 0, z: 10.9 },
+  scale: 1.25,
+  // ordered for founders and hiring managers: professional profiles first
+  profiles: [...config.sideBar.social]
+    .sort((a, b) => SOCIAL_ORDER.indexOf(a.icon) - SOCIAL_ORDER.indexOf(b.icon))
+    .map((s) => ({
+      name: { Twitter: 'X (Twitter)', Linkedin: 'LinkedIn', Github: 'GitHub' }[s.icon] || s.icon,
+      icon: s.icon,
+      handle: s.text,
+      link: s.link,
+      color: s.socialMediabg,
+    })),
+};
+
 // ---- scenery --------------------------------------------------------------
 
 // Cherry trees between the stalls and in the corners, all outside the loop:
 // inside it they'd sit between the camera and the stall you're facing.
 const trees = [];
 for (let i = 0; i < STALLS.length - 1; i++) {
-  const theta = deg(40) + (i * deg(320)) / (STALLS.length - 1);
+  const theta = deg(54) + (i * deg(288)) / (STALLS.length - 1);
   trees.push({
     x: (LOOP.rx + 4.6) * Math.sin(theta),
     z: (LOOP.rz + 4.6) * Math.cos(theta),
@@ -129,6 +156,12 @@ const circles = [
   ...TREES.map((t) => ({ x: t.x, z: t.z, r: 0.35 })),
   ...ROCK_GROUPS.flatMap((g) => g.rocks.map((r) => ({ x: r.x, z: r.z, r: r.s * 0.95 }))),
   ...LANTERNS.map((l) => ({ x: l.x, z: l.z, r: 0.3 })),
+  // the socials board: a row of circles along its whole width
+  ...[-1.2, -0.6, 0, 0.6, 1.2].map((k) => ({
+    x: SOCIALS_BOARD.x + Math.cos(SOCIALS_BOARD.facing) * k,
+    z: SOCIALS_BOARD.z - Math.sin(SOCIALS_BOARD.facing) * k,
+    r: 0.3,
+  })),
   // torii pillars
   { x: -2.1, z: 18.6, r: 0.3 },
   { x: 2.1, z: 18.6, r: 0.3 },
@@ -154,3 +187,11 @@ export const isBlocked = (x, z) => {
   }
   return false;
 };
+
+// Everything the walker can walk up to, measured from its front (where the
+// path is). The page shows a card for whichever is nearest within reach.
+export const POINTS_OF_INTEREST = [
+  ...STALLS.map((st) => ({ id: st.id, x: st.x + Math.sin(st.facing) * 1.45, z: st.z + Math.cos(st.facing) * 1.45 })),
+  // shorter reach, so its card doesn't cover the walking hint at the start
+  { id: SOCIALS_BOARD.id, x: SOCIALS_BOARD.front.x, z: SOCIALS_BOARD.front.z, reach: 2.4 },
+];
