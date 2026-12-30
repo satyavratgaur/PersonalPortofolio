@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { ZEN } from '../layout';
 import { DISPLAY } from '../fonts';
 
-// The zen lawn in the far north-west corner: a round patch of green grass in
+// The zen lawn on the west side, at the end of the bridge path: a round patch of green grass in
 // the raked sand, one bonsai on a stone stand, an incense stick, and a
 // meditation cushion facing the bonsai. The page sits you on the cushion.
 
@@ -266,7 +266,7 @@ function Plaque() {
     []
   );
   useEffect(disposeAll(texture), [texture]);
-  // at the lawn's edge, beside where the path arrives, turned toward the path
+  // at the lawn's edge, beside where the bridge path arrives, turned toward the path
   const toPath = Math.atan2(ZEN.cushion.x - ZEN.x, ZEN.cushion.z - ZEN.z);
   const x = ZEN.x + Math.sin(toPath - 0.6) * (ZEN.r - 0.1);
   const z = ZEN.z + Math.cos(toPath - 0.6) * (ZEN.r - 0.1);

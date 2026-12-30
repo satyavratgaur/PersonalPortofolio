@@ -5,6 +5,7 @@ import { ARCADE_STALL_ID, POINTS_OF_INTEREST, STALLS } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
 import SocialsBoard from './SocialsBoard';
 import { ArcadeCabinet } from './ArcadeStall';
+import ProjectsBooth from './ProjectsBooth';
 import ZenCorner from './zen/ZenCorner';
 import TwinPavilion from './twin/TwinPavilion';
 
@@ -12,6 +13,11 @@ import TwinPavilion from './twin/TwinPavilion';
 // walker comes near, the stall's lantern brightens and its sign lifts.
 // Opening a project's full details is Phase 3; for now the page shows the
 // project's name, technologies and site link.
+
+// Projects with their own logo carry it as a big sign on the roof, named after
+// the project's id. The files are the icons of the live sites.
+const LOGOS = import.meta.glob('./logos/*.png', { eager: true, import: 'default' });
+const LOGO_SIZE = 1.5;
 
 export const NEAR_DISTANCE = 3.6;
 
@@ -120,6 +126,16 @@ function Stall({ stall, near, onSelect, children }) {
   const roofCenter = useMemo(() => new THREE.Vector3(stall.x, 2.5, stall.z), [stall]);
   const texture = useMemo(() => drawSign(stall), [stall]);
   useEffect(() => () => texture.dispose(), [texture]);
+  const logo = useRef();
+  const logoTexture = useMemo(() => {
+    const file = LOGOS[`./logos/${stall.id}.png`];
+    if (!file) return null;
+    const t = new THREE.TextureLoader().load(file);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }, [stall]);
+  useEffect(() => () => logoTexture && logoTexture.dispose(), [logoTexture]);
 
   useFrame(({ camera }, delta) => {
     const k = Math.min(1, delta * 6);
@@ -129,6 +145,15 @@ function Stall({ stall, near, onSelect, children }) {
       const blocks = distanceToSegment(roofCenter, camera.position, walkerHead) < 1.9;
       m.opacity += ((blocks ? 0.2 : 1) - m.opacity) * Math.min(1, delta * 7);
       m.depthWrite = m.opacity > 0.95;
+      if (logo.current) {
+        // the logo turns to face you, and fades along with the roof or when the
+        // camera is right beside it
+        logo.current.rotation.y = Math.atan2(camera.position.x - stall.x, camera.position.z - stall.z) - stall.facing;
+        const board = logo.current.children[0].material;
+        const close = camera.position.distanceTo(roofCenter) < 4.6;
+        board.opacity += ((close ? 0.12 : m.opacity) - board.opacity) * Math.min(1, delta * 7);
+        board.depthWrite = board.opacity > 0.95;
+      }
     }
     const on = near.current === stall.id;
     if (sign.current) sign.current.position.y += ((on ? 1.55 : 1.35) - sign.current.position.y) * k;
@@ -183,6 +208,14 @@ function Stall({ stall, near, onSelect, children }) {
         <coneGeometry args={[2.35, 1.6, 4]} />
         <meshStandardMaterial color={ROOF} roughness={0.8} flatShading transparent />
       </mesh>
+      {logoTexture && (
+        <group ref={logo} position={[0, 3.15 + LOGO_SIZE / 2, 0]}>
+          <mesh>
+            <planeGeometry args={[LOGO_SIZE, LOGO_SIZE]} />
+            <meshBasicMaterial map={logoTexture} transparent toneMapped={false} />
+          </mesh>
+        </group>
+      )}
       {children || (
         <mesh position={[0, 0.7, 0.55]}>
           {/* counter */}
@@ -247,6 +280,8 @@ export default function Stalls({ state, game, mode, onNearChange, onSelect, onSe
           <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect}>
             <ArcadeCabinet game={game} active={mode === 'play'} state={state} />
           </Stall>
+        ) : stall.projects ? (
+          <ProjectsBooth key={stall.id} stall={stall} near={near} onSelect={onSelect} />
         ) : (
           <Stall key={stall.id} stall={stall} near={near} onSelect={onSelect} />
         )

@@ -6,8 +6,9 @@ import Walker, { FollowCamera } from './Walker';
 import Stalls from './Stalls';
 import SoccerBall from './SoccerBall';
 import Goal from './Goal';
-import ExperienceStones from './ExperienceStones';
-import { ARCADE_STALL_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
+import ExperienceBanners from './ExperienceBanners';
+import { thumbFor } from './thumbs';
+import { ARCADE_STALL_ID, BOOTH_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
 import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
 import { CHANTS } from './zen/chants';
@@ -20,11 +21,6 @@ import { DISPLAY, displayFontReady } from './fonts';
 // start fetching the sign font as soon as this page's code arrives
 const fontLoading = displayFontReady();
 
-// Small copies of the project pictures, made for the garden's cards (the
-// originals run up to 4.5 MB; these are 10 to 60 KB). Clicking one opens the
-// original.
-const projectThumbs = import.meta.glob('./projects/*.webp', { eager: true, import: 'default' });
-const thumbFor = (image) => image && projectThumbs[`./projects/${image.replace(/\.\w+$/, '')}.webp`];
 const hostOf = (link) => {
   try {
     return new URL(link).host.replace(/^www\./, '');
@@ -230,6 +226,32 @@ const Thumb = styled.a`
   background: #fff;
   img { display: block; width: 100%; height: 110px; object-fit: cover; object-position: top; }
   &.whole img { height: auto; max-height: 42vh; object-fit: contain; }
+  &.short img { max-height: 24vh; } /* leaves room for the way back to the list */
+`;
+
+// The university booth's list: a numbered row per project, with its picture.
+const ProjectList = styled.div`
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  button {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 6px 10px 6px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(232, 201, 160, 0.35);
+    background: none;
+    color: #fff;
+    font: 700 14px/1.3 'Muli', sans-serif;
+    text-align: left;
+    cursor: pointer;
+  }
+  button:hover, button:focus-visible { border-color: #ffb85c; background: rgba(255, 255, 255, 0.06); }
+  img { flex: none; width: 64px; height: 40px; border-radius: 6px; object-fit: cover; object-position: top; background: #fff; }
+  span { flex: 1; }
+  kbd { font: 700 12px 'Muli', sans-serif; color: #ffb85c; }
 `;
 
 // The socials card's links: icon, network and handle, in a two-column grid.
@@ -391,7 +413,12 @@ export default function GardenPage() {
     state.current.jumpRequest = true; // the walker leaps too
   }, []);
   useEffect(() => () => clearTimeout(siuTimer.current), []);
-  useEffect(() => setDetails(false), [near]);
+  // which of the university booth's projects is open, or null for the list
+  const [picked, setPicked] = useState(null);
+  useEffect(() => {
+    setDetails(false);
+    setPicked(null);
+  }, [near]);
   const [hasMoved, setHasMoved] = useState(false);
   // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
   const [mode, setMode] = useState('walk');
@@ -557,7 +584,7 @@ export default function GardenPage() {
           }
           // a project stall: open the live project, or read about it here
           const stall = STALLS.find((st) => st.id === at);
-          if (!stall) return;
+          if (!stall || stall.projects) return;
           e.preventDefault();
           if (stall.link) openInNewTab(stall.link);
           else setDetails((d) => !d);
@@ -566,6 +593,11 @@ export default function GardenPage() {
       }
       if (e.key === 'Escape') {
         setDetails(false);
+        setPicked(null);
+        return;
+      }
+      if (nearRef.current === BOOTH_ID && /^[1-5]$/.test(e.key)) {
+        setPicked(Number(e.key) - 1);
         return;
       }
       if (e.key === ' ') {
@@ -646,7 +678,7 @@ export default function GardenPage() {
     walkTo(TWIN.front.x, TWIN.front.z, { x: TWIN.x, z: TWIN.z });
   }, [walkTo]);
 
-  // Walk up to a rock's tablet and face the rocks.
+  // Walk up to a banner and face the rocks.
   const onSelectExperience = useCallback(
     (g) => {
       if (state.current.mode !== 'walk') return;
@@ -692,6 +724,7 @@ export default function GardenPage() {
   const nearStall = near && STALLS.find((s) => s.id === near);
   const nearExp = near && EXPERIENCE.find((g) => g.id === near);
   const nearArcade = near === ARCADE_STALL_ID;
+  const pickedProject = near === BOOTH_ID && picked !== null ? nearStall.projects[picked] : null;
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
   return (
@@ -721,7 +754,7 @@ export default function GardenPage() {
           <Walker state={state} />
           <SoccerBall state={state} onGoal={celebrate} />
           <Goal />
-          <ExperienceStones state={state} onSelect={onSelectExperience} />
+          <ExperienceBanners onSelect={onSelectExperience} />
           <FollowCamera state={state} />
           {debug && <DebugProbe output={debugOutput} />}
         </Canvas>
@@ -839,6 +872,55 @@ export default function GardenPage() {
             </div>
           )}
         </Card>
+      ) : pickedProject ? (
+        <Card key={pickedProject.id} className="details">
+          <Thumb
+            className="thumb whole short"
+            href={images[pickedProject.image]}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the full picture"
+          >
+            <img src={thumbFor(pickedProject.image)} alt={`${pickedProject.title}: a picture of the project`} />
+          </Thumb>
+          <div className="label">UNIVERSITY PROJECTS · {picked + 1} OF {nearStall.projects.length}</div>
+          <h2>{pickedProject.title}</h2>
+          {pickedProject.paragraphs.map((para) => (
+            <p key={para} className="summary">
+              {para}
+            </p>
+          ))}
+          <ul>
+            {pickedProject.technologies.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <div className="row">
+            <Action onClick={() => setPicked(null)}>
+              All projects
+              {!touch && <kbd>Esc</kbd>}
+            </Action>
+            {pickedProject.link && (
+              <a href={pickedProject.link} target="_blank" rel="noopener noreferrer">
+                Open {hostOf(pickedProject.link)} ↗
+              </a>
+            )}
+          </div>
+        </Card>
+      ) : near === BOOTH_ID ? (
+        <Card key={BOOTH_ID}>
+          <h2>{name}</h2>
+          <p>{touch ? 'Tap one to read about it' : 'Click one, or press its number'}</p>
+          <ProjectList>
+            {nearStall.projects.map((project, i) => (
+              <button type="button" key={project.id} onClick={() => setPicked(i)}>
+                <img src={thumbFor(project.image)} alt="" />
+                <span>{project.title}</span>
+                {!touch && <kbd>{i + 1}</kbd>}
+              </button>
+            ))}
+          </ProjectList>
+        </Card>
       ) : nearStall ? (
         <Card key={nearStall.id} className={details ? 'details' : undefined}>
           {thumbFor(nearStall.image) && (
@@ -893,14 +975,15 @@ export default function GardenPage() {
         ready && (
           <Hint style={{ opacity: hasMoved ? 0 : 1 }}>
             {touch ? (
-              'Tap the ground to walk, and the button to jump. Each stall is one of my projects; the far corners hold a zen lawn and my digital twin.'
+              'Tap the ground to walk, and the button to jump. The stalls hold my projects and the banners my experience; there is a zen lawn over the bridge, and my digital twin in the far corner.'
             ) : (
               <>
                 Walk with <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. Each stall along the path is one
-                of my projects; the far corners hold a zen lawn and my digital twin.
+                <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. The stalls hold my
+                projects and the banners my experience; there is a zen lawn over the bridge, and my digital twin in the far
+                corner.
               </>
             )}
           </Hint>
