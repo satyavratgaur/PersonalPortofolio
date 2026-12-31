@@ -310,9 +310,9 @@ const Socials = styled.ul`
   b { font: 700 14px 'Muli', sans-serif; color: #fff; }
 `;
 
-// The résumé offered on the "More from me" card: whichever PDF is in ./resume.
-// With no file there, the card leaves the button out.
-const RESUME = Object.values(import.meta.glob('./resume/*.pdf', { eager: true, query: '?url', import: 'default' }))[0];
+// The résumé offered on the "More from me" card. It lives in /public so that it
+// downloads under this plain name.
+const RESUME = '/Satyavrat-Gaur-Resume.pdf';
 
 // The button on a card that starts something: play the cabinet, sit down.
 const Action = styled.button`
@@ -921,11 +921,9 @@ export default function GardenPage() {
             })}
           </Socials>
           <Buttons>
-            {RESUME && (
-              <Action as="a" href={RESUME} download="Satyavrat-Gaur-Resume.pdf">
-                Download résumé
-              </Action>
-            )}
+            <Action as="a" href={RESUME} download>
+              Download résumé
+            </Action>
             <Action as="a" href="/" className="quiet">
               Classic portfolio
             </Action>
