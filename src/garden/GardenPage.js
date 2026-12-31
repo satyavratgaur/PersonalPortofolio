@@ -8,6 +8,7 @@ import SoccerBall from './SoccerBall';
 import Goal from './Goal';
 import ExperienceBanners from './ExperienceBanners';
 import { thumbFor } from './thumbs';
+import { rememberEvening, setEvening, startsInEvening } from './daylight';
 import { ARCADE_STALL_ID, BOOTH_ID, EXPERIENCE, SOCIALS_BOARD, SPAWN, STALLS, TWIN, ZEN } from './layout';
 import { getIcon, images } from '../assets';
 import { CAR_LANES_KEYS, createCarLanes } from '../arcade/carLanes/carLanes';
@@ -86,9 +87,14 @@ const Back = styled.a`
   .short { display: none; }
   b { font-weight: 800; }
   &.compact .full-name { display: none; }
+  transition: color 1.5s;
+  span { transition: color 1.5s; }
+  .day & { color: #2a1d16; text-shadow: 0 1px 8px rgba(255, 255, 255, 0.6); }
+  .day & span { color: #7a3b26; }
   @media (max-width: 480px) {
     .full, .full-name { display: none; }
     .short { display: inline; margin-left: 0; font-size: 16px; color: #fff; }
+    .day & .short { color: #2a1d16; }
   }
 `;
 
@@ -104,6 +110,29 @@ const Pill = styled.a`
   &:hover { background: rgba(20, 16, 40, 0.65); }
 `;
 
+// Switches between day and evening: shows what a click brings.
+const LightSwitch = styled(Pill)`
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  svg { flex: none; }
+  @media (max-width: 480px) {
+    span { display: none; }
+  }
+`;
+const Sun = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#ffd27a" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="4.4" fill="#ffd27a" />
+    <path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7" />
+  </svg>
+);
+const Moon = () => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="#dfe4ff" aria-hidden="true">
+    <path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z" />
+  </svg>
+);
+
 const Hint = styled.div`
   position: absolute;
   left: 50%;
@@ -115,7 +144,9 @@ const Hint = styled.div`
   color: rgba(255, 255, 255, 0.85);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
   pointer-events: none;
-  transition: opacity 600ms;
+  transition: opacity 600ms, color 1.5s;
+  .day & { color: #2a1d16; text-shadow: 0 0 10px rgba(255, 255, 255, 0.8); }
+  .day & kbd { background: rgba(42, 29, 22, 0.75); }
   kbd {
     display: inline-block;
     min-width: 18px;
@@ -308,6 +339,7 @@ const PlayLayer = styled.div`
 const PlayHint = styled(Hint)`
   bottom: 18px;
   pointer-events: none;
+  .day && { color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); } /* over the cabinet */
 `;
 
 const JumpButton = styled.button`
@@ -419,6 +451,22 @@ export default function GardenPage() {
     setDetails(false);
     setPicked(null);
   }, [near]);
+  // day or evening: the visitor's own clock, unless they chose before
+  const [evening, setEveningShown] = useState(() => {
+    const starts = startsInEvening();
+    setEvening(starts, { instantly: true });
+    return starts;
+  });
+  const switchLight = useCallback(
+    (e) => {
+      setEvening(!evening);
+      setEveningShown(!evening);
+      rememberEvening(!evening);
+      // after a mouse click, Space goes back to jumping
+      if (e.detail > 0) e.currentTarget.blur();
+    },
+    [evening]
+  );
   const [hasMoved, setHasMoved] = useState(false);
   // what the visitor is doing: 'walk', 'play' (at the cabinet) or 'sit' (zen lawn)
   const [mode, setMode] = useState('walk');
@@ -728,7 +776,7 @@ export default function GardenPage() {
   const [name, ...rest] = nearStall ? nearStall.title.split(' - ') : [];
 
   return (
-    <Stage>
+    <Stage className={evening ? undefined : 'day'}>
       <FullScreen />
       {fontReady && (
         <Canvas
@@ -740,7 +788,7 @@ export default function GardenPage() {
             requestAnimationFrame(() => performance.mark('garden-first-frame'));
           }}
         >
-          <GardenScene onGroundPointer={onGroundPointer} />
+          <GardenScene state={state} onGroundPointer={onGroundPointer} />
           <Stalls
             state={state}
             game={game}
@@ -783,7 +831,18 @@ export default function GardenPage() {
             </Pill>
           </span>
         ) : (
-          <Pill href="/arcade">Arcade</Pill>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <LightSwitch
+              as="button"
+              type="button"
+              onClick={switchLight}
+              aria-label={evening ? 'Switch the garden to day' : 'Switch the garden to evening'}
+            >
+              {evening ? <Sun /> : <Moon />}
+              <span>{evening ? 'Day' : 'Evening'}</span>
+            </LightSwitch>
+            <Pill href="/arcade">Arcade</Pill>
+          </span>
         )}
       </TopBar>
 
@@ -975,15 +1034,15 @@ export default function GardenPage() {
         ready && (
           <Hint style={{ opacity: hasMoved ? 0 : 1 }}>
             {touch ? (
-              'Tap the ground to walk, and the button to jump. The stalls hold my projects and the banners my experience; there is a zen lawn over the bridge, and my digital twin in the far corner.'
+              'Tap the ground to walk, and the button to jump. The stalls hold my projects and the banners my experience; at the two ends of the bridge are a zen lawn and my digital twin.'
             ) : (
               <>
                 Walk with <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
                 <kbd>D</kbd> or the arrow keys, or click the ground. <kbd>Space</kbd> to jump. The stalls hold my
-                projects and the banners my experience; there is a zen lawn over the bridge, and my digital twin in the far
-                corner.
+                projects and the banners my experience; at the two ends of the bridge are a zen lawn and my
+                digital twin.
               </>
             )}
           </Hint>

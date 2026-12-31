@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { BOOTH_WIDTH } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
+import { lanternColor } from './daylight';
 import { thumbFor } from './thumbs';
 
 // One wide booth for all the university projects: a long board under the
@@ -111,7 +112,11 @@ export default function ProjectsBooth({ stall, near, onSelect }) {
       m.emissiveIntensity += ((on ? 0.9 : 0) - m.emissiveIntensity) * k;
     }
     if (board.current) board.current.position.y += ((on ? 1.42 : 1.3) - board.current.position.y) * k;
-    lanterns.current.forEach((l) => l && (l.material.opacity += ((on ? 1 : 0.55) - l.material.opacity) * k));
+    lanterns.current.forEach((l) => {
+      if (!l) return;
+      l.material.opacity += ((on ? 1 : 0.55) - l.material.opacity) * k;
+      lanternColor(l.material.color);
+    });
   });
 
   const half = BOOTH_WIDTH / 2;
