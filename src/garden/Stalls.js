@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { ARCADE_STALL_ID, POINTS_OF_INTEREST, STALLS } from './layout';
 import { distanceToSegment, walkerHead } from './occlusion';
+import { lanternColor } from './daylight';
 import SocialsBoard from './SocialsBoard';
 import { ArcadeCabinet } from './ArcadeStall';
 import ProjectsBooth from './ProjectsBooth';
@@ -160,6 +161,7 @@ function Stall({ stall, near, onSelect, children }) {
     if (lantern.current) {
       const m = lantern.current.material;
       m.opacity += ((on ? 1 : 0.55) - m.opacity) * k;
+      lanternColor(m.color);
       lantern.current.scale.setScalar(lantern.current.scale.x + ((on ? 1.25 : 1) - lantern.current.scale.x) * k);
     }
     if (trim.current) {

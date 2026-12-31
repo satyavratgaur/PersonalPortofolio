@@ -12,8 +12,10 @@ import {
   TREES,
 } from './layout';
 import { distanceToSegment, walkerHead, withInstanceOpacity } from './occlusion';
+import { DaylightClock, daylight, lanternColor, mix } from './daylight';
+import Koi from './Koi';
 
-// The garden at dusk, built from low-poly shapes in code. Anything repeated
+// The garden, by day or at dusk (see daylight.js), built from low-poly shapes in code. Anything repeated
 // (stones, fence posts, rocks, trees, lanterns) is one InstancedMesh, so the
 // whole garden is a few dozen draw calls.
 
@@ -82,23 +84,38 @@ function Instances({ geometry, material, items }) {
 
 // ---- sky and ground -------------------------------------------------------
 
+const skyTexture = (top, mid, horizon) =>
+  canvasTexture(4, 256, (ctx, w, h) => {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, top);
+    g.addColorStop(0.42, mid);
+    g.addColorStop(0.5, horizon);
+    g.addColorStop(1, horizon);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  });
+
+// Two skies, one inside the other: the day one fades out over the evening one.
 function Sky() {
-  const texture = useDisposable(() =>
-    canvasTexture(4, 256, (ctx, w, h) => {
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, COLORS.skyTop);
-      g.addColorStop(0.42, COLORS.skyMid);
-      g.addColorStop(0.5, COLORS.horizon);
-      g.addColorStop(1, COLORS.horizon);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    })
-  );
+  const evening = useDisposable(() => skyTexture(COLORS.skyTop, COLORS.skyMid, COLORS.horizon));
+  const day = useDisposable(() => skyTexture('#3f8fd6', '#a5d3ef', '#dcebf0'));
+  const over = useRef();
+  useFrame(() => {
+    over.current.visible = daylight.evening < 0.999;
+    over.current.material.opacity = 1 - daylight.evening;
+  });
   return (
-    <mesh>
-      <sphereGeometry args={[80, 24, 12]} />
-      <meshBasicMaterial map={texture} side={THREE.BackSide} fog={false} depthWrite={false} />
-    </mesh>
+    <>
+      <mesh>
+        <sphereGeometry args={[80, 24, 12]} />
+        <meshBasicMaterial map={evening} side={THREE.BackSide} fog={false} depthWrite={false} />
+      </mesh>
+      {/* drawn before the other see-through things, so it stays behind them */}
+      <mesh ref={over} renderOrder={-1}>
+        <sphereGeometry args={[79, 24, 12]} />
+        <meshBasicMaterial map={day} side={THREE.BackSide} fog={false} depthWrite={false} transparent toneMapped={false} />
+      </mesh>
+    </>
   );
 }
 
@@ -358,13 +375,23 @@ function Rocks() {
 
 // ---- water and bridge -----------------------------------------------------
 
+const WATER_DAY = new THREE.Color('#4fa3ab');
+const WATER_EVENING = new THREE.Color(COLORS.water);
+
 function Pond() {
+  const water = useRef();
+  useFrame(() => {
+    const m = water.current;
+    m.color.lerpColors(WATER_DAY, WATER_EVENING, daylight.evening);
+    m.metalness = mix(0.05, 0.4);
+    m.roughness = mix(0.3, 0.15);
+  });
   const lily = useDisposable(() => new THREE.CircleGeometry(0.28, 7));
   const lilyMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: '#4f7a3c', roughness: 0.8 }));
   const lilies = useMemo(
     () =>
       [[-2.6, 2.1], [-3.1, 1.4], [2.9, -2.2], [2.2, -2.9], [1.2, 3.3], [-1.5, -3.4]].map(([x, z], i) => ({
-        position: [x, 0.035, z],
+        position: [x, 0.05, z], // over the koi
         rotation: [-Math.PI / 2, 0, i],
         scale: 0.8 + (i % 3) * 0.2,
       })),
@@ -374,7 +401,7 @@ function Pond() {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[POND.x, 0.02, POND.z]}>
         <circleGeometry args={[POND.r, 40]} />
-        <meshStandardMaterial color={COLORS.water} roughness={0.15} metalness={0.4} />
+        <meshStandardMaterial ref={water} color={COLORS.water} roughness={0.15} metalness={0.4} />
       </mesh>
       <Instances geometry={lily} material={lilyMat} items={lilies} />
     </group>
@@ -441,6 +468,10 @@ function Lanterns() {
   const poolMat = useDisposable(
     () => new THREE.MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
   );
+  useFrame(() => {
+    lanternColor(glow.color);
+    poolMat.opacity = daylight.evening;
+  });
   const at = (y, extra = {}) => LANTERNS.map((l) => ({ position: [l.x, y, l.z], ...extra }));
   const items = useMemo(
     () => ({
@@ -479,6 +510,9 @@ function Fireflies({ count = 70 }) {
   }, [count]);
   const base = useMemo(() => positions.slice(), [positions]);
   useFrame(({ clock }) => {
+    // out only in the evening
+    ref.current.visible = daylight.evening > 0.01;
+    if (!ref.current.visible) return;
     const t = clock.elapsedTime;
     const attr = ref.current.geometry.attributes.position;
     for (let i = 0; i < count; i++) {
@@ -488,7 +522,7 @@ function Fireflies({ count = 70 }) {
       attr.array[i * 3 + 2] = base[i * 3 + 2] + Math.cos(t * 0.25 + s) * 0.8;
     }
     attr.needsUpdate = true;
-    ref.current.material.opacity = 0.75 + Math.sin(t * 2) * 0.15;
+    ref.current.material.opacity = (0.75 + Math.sin(t * 2) * 0.15) * daylight.evening;
   });
   return (
     <points ref={ref}>
@@ -500,22 +534,105 @@ function Fireflies({ count = 70 }) {
   );
 }
 
+// Cherry petals drifting down by day: one InstancedMesh, tumbling as it falls.
+function Petals({ count = 90 }) {
+  const ref = useRef();
+  const petals = useMemo(
+    () =>
+      Array.from({ length: count }, () => ({
+        x: (Math.random() - 0.5) * 36,
+        z: (Math.random() - 0.5) * 36,
+        y: Math.random() * 6,
+        fall: 0.3 + Math.random() * 0.35,
+        seed: Math.random() * 100,
+      })),
+    [count]
+  );
+  const tools = useMemo(() => ({ o: new THREE.Object3D() }), []);
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    mesh.visible = daylight.evening < 0.99;
+    if (!mesh.visible) return;
+    mesh.material.opacity = 0.95 * (1 - daylight.evening);
+    const t = clock.elapsedTime;
+    const { o } = tools;
+    petals.forEach((p, i) => {
+      const y = 6 - ((t * p.fall + 6 - p.y) % 6);
+      o.position.set(p.x + Math.sin(t * 0.5 + p.seed) * 0.9 - (6 - y) * 0.25, y + 0.03, p.z + Math.cos(t * 0.4 + p.seed) * 0.7);
+      o.rotation.set(t * 0.9 + p.seed, t * 0.6 + p.seed * 2, 0);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}>
+      <circleGeometry args={[0.06, 5]} />
+      <meshBasicMaterial color="#f7b6cf" side={THREE.DoubleSide} transparent depthWrite={false} toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
+// The light at each end of the fade: [day, evening]. Fog is written as shown on
+// screen, because three.js applies it after converting colours for display.
+const LIGHT = {
+  hemisphere: { sky: ['#e4f2ff', '#c9a0c8'], ground: ['#b9a680', '#3a3322'], intensity: [1.2, 0.9] },
+  ambient: [0.45, 0.25],
+  sun: { color: ['#fff3da', '#ffbf8f'], intensity: [2.2, 1.5], from: [[-16, 30, 14], [-30, 14, 10]] },
+  fill: [0.45, 0.35],
+  fog: { color: [[0.863, 0.922, 0.941], new THREE.Color('#c88a7d').toArray()], near: [34, 24], far: [95, 70] },
+};
+const pair = (list) => list.map((c) => new THREE.Color(c));
+
 function Lights() {
+  const hemisphere = useRef();
+  const ambient = useRef();
+  const sun = useRef();
+  const fill = useRef();
+  const fog = useRef();
+  const shown = useRef(-1);
+  const colors = useMemo(
+    () => ({
+      sky: pair(LIGHT.hemisphere.sky),
+      ground: pair(LIGHT.hemisphere.ground),
+      sun: pair(LIGHT.sun.color),
+      fog: LIGHT.fog.color.map((c) => new THREE.Color().fromArray(c)),
+    }),
+    []
+  );
+  useFrame(() => {
+    const e = daylight.evening;
+    if (e === shown.current) return;
+    shown.current = e;
+    hemisphere.current.color.lerpColors(...colors.sky, e);
+    hemisphere.current.groundColor.lerpColors(...colors.ground, e);
+    hemisphere.current.intensity = mix(...LIGHT.hemisphere.intensity);
+    ambient.current.intensity = mix(...LIGHT.ambient);
+    sun.current.color.lerpColors(...colors.sun, e);
+    sun.current.intensity = mix(...LIGHT.sun.intensity);
+    const [day, evening] = LIGHT.sun.from;
+    sun.current.position.set(mix(day[0], evening[0]), mix(day[1], evening[1]), mix(day[2], evening[2]));
+    fill.current.intensity = mix(...LIGHT.fill);
+    fog.current.color.lerpColors(...colors.fog, e);
+    fog.current.near = mix(...LIGHT.fog.near);
+    fog.current.far = mix(...LIGHT.fog.far);
+  });
   return (
     <>
-      <hemisphereLight args={['#c9a0c8', '#3a3322', 0.9]} />
-      <ambientLight intensity={0.25} />
-      {/* low sun from the west, warm */}
-      <directionalLight position={[-30, 14, 10]} intensity={1.5} color="#ffbf8f" />
-      <directionalLight position={[20, 25, -15]} intensity={0.35} color="#8f9cff" />
+      <fog ref={fog} attach="fog" args={['#c88a7d', 24, 70]} />
+      <hemisphereLight ref={hemisphere} args={['#c9a0c8', '#3a3322', 0.9]} />
+      <ambientLight ref={ambient} intensity={0.25} />
+      {/* the sun: high and white by day, low and warm from the west by evening */}
+      <directionalLight ref={sun} position={[-30, 14, 10]} intensity={1.5} color="#ffbf8f" />
+      <directionalLight ref={fill} position={[20, 25, -15]} intensity={0.35} color="#8f9cff" />
     </>
   );
 }
 
-export default function GardenScene({ onGroundPointer }) {
+export default function GardenScene({ state, onGroundPointer }) {
   return (
     <>
-      <fog attach="fog" args={['#c88a7d', 24, 70]} />
+      <DaylightClock />
       <Lights />
       <Sky />
       <group onPointerDown={onGroundPointer}>
@@ -528,9 +645,11 @@ export default function GardenScene({ onGroundPointer }) {
       <Trees />
       <Rocks />
       <Pond />
+      <Koi state={state} />
       <Bridge />
       <Lanterns />
       <Fireflies />
+      <Petals />
     </>
   );
 }

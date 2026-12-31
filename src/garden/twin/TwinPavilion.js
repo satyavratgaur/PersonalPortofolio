@@ -5,8 +5,8 @@ import { TWIN } from '../layout';
 import { distanceToSegment, walkerHead } from '../occlusion';
 import { DISPLAY } from '../fonts';
 
-// "Meet my digital twin": a hexagonal pavilion in the far north-east corner
-// with a slowly turning, glowing core on a stone plinth. Standing at its open
+// "Meet my digital twin": a hexagonal pavilion facing the zen lawn across
+// the bridge, with a slowly turning, glowing core on a stone plinth. Standing at its open
 // front opens the chat on the page.
 
 const STONE = '#8f8a82';

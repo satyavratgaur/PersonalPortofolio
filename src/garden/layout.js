@@ -52,15 +52,15 @@ for (const side of [-1, 1]) {
     stones.push({ x: side * x, z: (rand() - 0.5) * 0.3, s: 0.4 + rand() * 0.1 });
   }
 }
-// (side paths to the two far corners are added below, with the corners)
 export const PATH_STONES = stones;
 
 // ---- stalls ---------------------------------------------------------------
 
 // The newer projects each get a stall; the university projects share one wide
 // booth. Going round from the gate: Saturday.place and Strobe.fyi stand nearest
-// it, BetHabit at the east end of the bridge path (the zen lawn is at the west
-// end), Car Lanes and the university booth either side of the soccer goal.
+// it, Substack past Strobe, BetHabit between the twin and Car Lanes, and Car
+// Lanes and the university booth either side of the soccer goal. (The zen lawn
+// and the twin face each other from the two ends of the bridge path.)
 const projects = config.mainContent.projects;
 const STALL_SETBACK = 3.3;
 export const STALL_RADIUS = 1.7;
@@ -94,9 +94,10 @@ const describe = (id) => {
     image: about.imageURL !== 'Logo.png' ? about.imageURL : null,
   };
 };
+const substack = config.sideBar.social.find((s) => s.icon === 'Substack');
 export const STALLS = [
   { ...describe('saturdayPlace'), ...placeAt(36) },
-  { ...describe('betHabit'), ...placeAt(90) },
+  { ...describe('betHabit'), ...placeAt(116) },
   { ...describe('carLanes'), ...placeAt(144) },
   {
     id: BOOTH_ID,
@@ -113,16 +114,24 @@ export const STALLS = [
       { ...describe('CreditCard'), short: 'Credit Card Delinquency' },
     ],
   },
+  {
+    id: 'substack',
+    title: `Substack - ${substack.text}`,
+    technologies: [],
+    link: substack.link,
+    paragraphs: ['Where I write. Read along, and subscribe if you like it.'],
+    image: null,
+    ...placeAt(297),
+  },
   { ...describe('strobe'), ...placeAt(324) },
 ];
-const stallById = (id) => STALLS.find((s) => s.id === id);
 
 // ---- socials board --------------------------------------------------------
 
 // An ema board (the wooden plaque board found at shrines) straight ahead
 // through the gate, where the gate path meets the loop: the first thing a
 // visitor sees and walks up to, with one plaque per social profile.
-const SOCIAL_ORDER = ['Linkedin', 'Github', 'Twitter', 'Substack', 'Facebook'];
+const SOCIAL_ORDER = ['Linkedin', 'Github', 'Twitter', 'Substack'];
 export const SOCIALS_BOARD = {
   id: 'socials',
   x: 0,
@@ -162,55 +171,20 @@ export const ZEN = {
   ],
 };
 
-// A lantern-lit hexagonal pavilion in the far north-east corner, with a glowing core: "Meet my digital twin".
+// A lantern-lit hexagonal pavilion with a glowing core on the east side, facing
+// the zen lawn across the bridge: "Meet my digital twin".
 export const TWIN = {
   id: 'twin',
-  x: 14.8,
-  z: -14.6,
+  x: 15,
+  z: 0,
   r: 2.5, // pavilion radius, posts sit on this circle
-  front: { x: 12.5, z: -12.3 }, // where you stand to talk, toward the loop
+  front: { x: 11.8, z: 0 }, // where you stand to talk, toward the loop
   lanterns: [
-    { x: 17.6, z: -11.6 },
-    { x: 11.8, z: -17.6 },
+    { x: 16.7, z: -3.6 },
+    { x: 16.7, z: 3.6 },
   ],
 };
 TWIN.facing = Math.atan2(TWIN.front.x - TWIN.x, TWIN.front.z - TWIN.z);
-
-// stepping stones from the loop to the twin's corner (their own random sequence, so
-// the trees and rocks below keep the shapes they had before these existed)
-const sideRand = seeded(1229);
-// The walkway runs dead centre between the two stalls either side of it: on
-// the line from the corner through the midpoint of the gap, starting where
-// that line meets the loop.
-const throughGap = (corner, a, b) => {
-  const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-  const ux = mid.x - corner.x;
-  const uz = mid.z - corner.z;
-  const inside = (t) => (corner.x + ux * t) ** 2 / LOOP.rx ** 2 + (corner.z + uz * t) ** 2 / LOOP.rz ** 2 < 1;
-  let lo = 1; // at the gap: outside the loop
-  let hi = 4; // far past it: inside
-  for (let i = 0; i < 30; i++) {
-    const m = (lo + hi) / 2;
-    if (inside(m)) hi = m;
-    else lo = m;
-  }
-  return { x: corner.x + ux * lo, z: corner.z + uz * lo };
-};
-const sidePath = (from, to, stop) => {
-  const dx = to.x - from.x;
-  const dz = to.z - from.z;
-  const length = Math.hypot(dx, dz) - stop;
-  for (let d = 0.9; d < length; d += 0.9) {
-    const t = d / Math.hypot(dx, dz);
-    stones.push({
-      x: from.x + dx * t + (sideRand() - 0.5) * 0.25,
-      z: from.z + dz * t + (sideRand() - 0.5) * 0.25,
-      s: 0.4 + sideRand() * 0.1,
-    });
-  }
-};
-// the twin sits behind the gap between BetHabit and Car Lanes
-sidePath(throughGap(TWIN, stallById('betHabit'), stallById('carLanes')), TWIN, TWIN.r + 0.6);
 
 // ---- scenery --------------------------------------------------------------
 
@@ -218,15 +192,16 @@ sidePath(throughGap(TWIN, stallById('betHabit'), stallById('carLanes')), TWIN, T
 // inside it they'd sit between the camera and the stall you're facing. None
 // stand in front of the zen lawn, the twin or the goal.
 const trees = [
-  { x: 13.9, z: 7.6 }, // Saturday.place | BetHabit
-  { x: 18.1, z: -18.0 }, // behind the twin
+  { x: 13.9, z: 7.6 }, // Saturday.place | the twin
+  { x: 17.4, z: -13.0 }, // the far north-east corner, a small grove
   { x: 4.8, z: -15.8 }, // goal | Car Lanes
   { x: -4.8, z: -16.2 }, // goal | university booth
   { x: -14.4, z: -8.2 }, // university booth | zen lawn
-  { x: -17.0, z: -13.2 }, // the far north-west corner, a small grove
+  { x: -17.0, z: -13.2 }, // the far north-west corner, another
   { x: -12.8, z: -17.2 },
-  { x: -13.9, z: 7.6 }, // zen lawn | Strobe
+  { x: -16.4, z: 11.2 }, // Substack | Strobe
 ].map((t) => ({ ...t, s: 0.9 + rand() * 0.35 }));
+trees.push({ x: 13.2, z: -17.4, s: 1.05 }); // the north-east grove's second
 // the two near corners keep a tree each
 [[-16.5, 16.2], [16.5, 16.2]].forEach(([x, z]) => trees.push({ x, z, s: 1.15 }));
 export const TREES = trees;
