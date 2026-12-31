@@ -80,7 +80,7 @@ const drawHeader = () => {
   ctx.fillStyle = '#f4ead8';
   ctx.font = `42px ${DISPLAY}`;
   ctx.textAlign = 'center';
-  ctx.fillText('Find me online', 256, 64);
+  ctx.fillText('More from me', 256, 64);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;

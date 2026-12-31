@@ -255,10 +255,10 @@ function Plaque() {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#e8c9a0';
         ctx.font = '600 26px Arial, sans-serif';
-        ctx.fillText('ZEN LAWN', w / 2, 70);
+        ctx.fillText('SIT A WHILE', w / 2, 70);
         ctx.fillStyle = '#f4ead8';
         ctx.font = `52px ${DISPLAY}`;
-        ctx.fillText('Sit a while', w / 2, 146);
+        ctx.fillText('Zen Lawn', w / 2, 146);
         ctx.fillStyle = '#e8c9a0';
         ctx.font = 'italic 26px Georgia, "Times New Roman", serif';
         ctx.fillText('Four chants, and music to think by', w / 2, 200);
