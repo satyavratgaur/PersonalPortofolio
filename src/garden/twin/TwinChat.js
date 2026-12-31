@@ -61,9 +61,19 @@ const Bubble = styled.div`
     p.$from === 'you'
       ? 'align-self: flex-end; background: #790ECB; color: #fff; border-bottom-right-radius: 4px;'
       : 'align-self: flex-start; background: rgba(255, 255, 255, 0.08); color: #f4ead8; border: 1px solid rgba(127, 220, 255, 0.25); border-bottom-left-radius: 4px;'}
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  a { color: #9fe6ff; }
   span { animation: ${blink} 1.2s infinite; }
   span:nth-child(2) { animation-delay: 0.2s; }
   span:nth-child(3) { animation-delay: 0.4s; }
+`;
+
+const Note = styled.p`
+  margin: 10px 0 0;
+  text-align: center;
+  color: #c9bfe8;
+  font: 12px/1.4 'Muli', sans-serif;
 `;
 
 const Suggestions = styled.div`
@@ -117,6 +127,18 @@ const Form = styled.form`
 
 const SUGGESTIONS = ['What are you building right now?', 'Tell me about Car Lanes', 'How can I reach you?'];
 
+// the twin writes plain text; its web addresses become links
+const withLinks = (text) =>
+  text.split(/(https?:\/\/[^\s<>()]*[^\s<>().,!?;:'"])/).map((part, i) =>
+    i % 2 ? (
+      <a key={i} href={part} target="_blank" rel="noopener noreferrer">
+        {part.replace(/^https?:\/\/(www\.)?|\/$/g, '')}
+      </a>
+    ) : (
+      part
+    )
+  );
+
 export default function TwinChat({ messages, pending, onSend, inputRef }) {
   const [text, setText] = useState('');
   const log = useRef();
@@ -137,13 +159,13 @@ export default function TwinChat({ messages, pending, onSend, inputRef }) {
       <div className="label">COME SAY HELLO</div>
       <h2>Satya&apos;s Digital Twin</h2>
       <p className="intro">Ask a question about my work, or just say hello.</p>
-      <Log ref={log} aria-live="polite">
+      <Log ref={log} aria-live="polite" aria-busy={pending}>
         {messages.map((m, i) => (
           <Bubble key={i} $from={m.from}>
-            {m.text}
+            {m.from === 'twin' ? withLinks(m.text) : m.text}
           </Bubble>
         ))}
-        {pending && (
+        {pending && messages[messages.length - 1]?.from === 'you' && (
           <Bubble $from="twin" aria-label="The twin is typing">
             <span>●</span> <span>●</span> <span>●</span>
           </Bubble>
@@ -177,6 +199,7 @@ export default function TwinChat({ messages, pending, onSend, inputRef }) {
           Send
         </button>
       </Form>
+      <Note>I&apos;m an AI and can get things wrong. Please don&apos;t share anything private.</Note>
     </Card>
   );
 }
