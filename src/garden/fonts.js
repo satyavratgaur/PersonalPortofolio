@@ -1,6 +1,6 @@
 // Shojumaru, a brush-style display face (SIL Open Font License, served by
 // Google Fonts from the link in index.html), for three places only: the zen lawn,
-// the "Find me online" board and Satya's Digital Twin. Everything else keeps
+// the "More from me" board and Satya's Digital Twin. Everything else keeps
 // its own fonts.
 export const DISPLAY = "Shojumaru, Georgia, 'Times New Roman', serif";
 

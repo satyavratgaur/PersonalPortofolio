@@ -310,6 +310,10 @@ const Socials = styled.ul`
   b { font: 700 14px 'Muli', sans-serif; color: #fff; }
 `;
 
+// The résumé offered on the "More from me" card: whichever PDF is in ./resume.
+// With no file there, the card leaves the button out.
+const RESUME = Object.values(import.meta.glob('./resume/*.pdf', { eager: true, query: '?url', import: 'default' }))[0];
+
 // The button on a card that starts something: play the cabinet, sit down.
 const Action = styled.button`
   display: inline-flex;
@@ -326,7 +330,19 @@ const Action = styled.button`
   cursor: pointer;
   text-decoration: none;
   &:hover { background: #ffc77d; }
+  /* the second choice beside a filled one */
+  &.quiet { background: none; color: #ffd9b0; box-shadow: inset 0 0 0 1px rgba(255, 184, 92, 0.7); }
+  &.quiet:hover { background: rgba(255, 184, 92, 0.14); }
   kbd { font: 700 11px 'Muli', sans-serif; opacity: 0.65; }
+`;
+
+// The socials card's two buttons, side by side even on a phone.
+const Buttons = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  && a { margin: 0; }
 `;
 
 // Full-screen layer while playing the cabinet: catches clicks and taps so they
@@ -879,7 +895,7 @@ export default function GardenPage() {
         <TwinChat messages={twinMessages} pending={twinPending} onSend={sendToTwin} inputRef={twinInput} />
       ) : nearZen ? (
         <Card key="zen">
-          <h2 className="display">The zen lawn</h2>
+          <h2 className="display">Zen Lawn</h2>
           <p>Sit on the cushion, listen, and read one of four chants: the Gita, Psalm 23, the Heart Sutra, or simply strings.</p>
           <Action onClick={sitDown}>
             Sit a while{!touch && <kbd>Enter</kbd>}
@@ -887,7 +903,7 @@ export default function GardenPage() {
         </Card>
       ) : nearSocials ? (
         <Card key="socials">
-          <h2 className="display">Find me online</h2>
+          <h2 className="display">More from me</h2>
           <Socials>
             {SOCIALS_BOARD.profiles.map((profile) => {
               const Icon = getIcon(profile.icon);
@@ -904,6 +920,16 @@ export default function GardenPage() {
               );
             })}
           </Socials>
+          <Buttons>
+            {RESUME && (
+              <Action as="a" href={RESUME} download="Satyavrat-Gaur-Resume.pdf">
+                Download résumé
+              </Action>
+            )}
+            <Action as="a" href="/" className="quiet">
+              Classic portfolio
+            </Action>
+          </Buttons>
         </Card>
       ) : nearExp ? (
         <Card key={nearExp.id} className={details ? 'details' : undefined}>
