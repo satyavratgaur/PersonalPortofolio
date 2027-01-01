@@ -211,7 +211,7 @@ export default function ArcadePage() {
 
       <TopBar>
         <Brand href="/">
-          Satyavrat Gaur<span>← portfolio</span>
+          Satyavrat Gaur<span>← garden</span>
         </Brand>
         <Actions>
           <Pill
