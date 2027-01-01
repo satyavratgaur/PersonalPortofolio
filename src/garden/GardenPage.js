@@ -310,9 +310,9 @@ const Socials = styled.ul`
   b { font: 700 14px 'Muli', sans-serif; color: #fff; }
 `;
 
-// The résumé offered on the "More from me" card: whichever PDF is in ./resume.
-// With no file there, the card leaves the button out.
-const RESUME = Object.values(import.meta.glob('./resume/*.pdf', { eager: true, query: '?url', import: 'default' }))[0];
+// The résumé offered on the "More from me" card. It lives in /public so that it
+// downloads under this plain name.
+const RESUME = '/Satyavrat-Gaur-Resume.pdf';
 
 // The button on a card that starts something: play the cabinet, sit down.
 const Action = styled.button`
@@ -832,8 +832,8 @@ export default function GardenPage() {
       <Loading style={{ opacity: ready ? 0 : 1 }}>Opening the garden gate…</Loading>
 
       <TopBar>
-        <Back href="/" className={walking ? undefined : 'compact'}>
-          <span className="short">← Portfolio</span>
+        <Back href="/classic" className={walking ? undefined : 'compact'}>
+          <span className="short">← Classic</span>
           <b className="full-name">Satyavrat Gaur</b>
           <span className="full">← Classic portfolio</span>
         </Back>
@@ -907,7 +907,7 @@ export default function GardenPage() {
               const Icon = getIcon(profile.icon);
               return (
                 <li key={profile.icon}>
-                  <a href={profile.link} target="_blank" rel="noopener noreferrer" style={{ '--brand': profile.color }}>
+                  <a href={profile.link} target="_blank" rel="noopener noreferrer" style={{ '--brand': profile.hover }}>
                     {Icon && <Icon width={20} height={20} />}
                     <span>
                       <b>{profile.name}</b>
@@ -919,12 +919,10 @@ export default function GardenPage() {
             })}
           </Socials>
           <Buttons>
-            {RESUME && (
-              <Action as="a" href={RESUME} download="Satyavrat-Gaur-Resume.pdf">
-                Download résumé
-              </Action>
-            )}
-            <Action as="a" href="/" className="quiet">
+            <Action as="a" href={RESUME} download>
+              Download résumé
+            </Action>
+            <Action as="a" href="/classic" className="quiet">
               Classic portfolio
             </Action>
           </Buttons>

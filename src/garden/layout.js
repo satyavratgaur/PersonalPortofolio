@@ -131,7 +131,7 @@ export const STALLS = [
 // An ema board (the wooden plaque board found at shrines) straight ahead
 // through the gate, where the gate path meets the loop: the first thing a
 // visitor sees and walks up to, with one plaque per social profile.
-const SOCIAL_ORDER = ['Linkedin', 'Github', 'Twitter', 'Substack'];
+const SOCIAL_ORDER = ['Linkedin', 'Github', 'X', 'Substack'];
 export const SOCIALS_BOARD = {
   id: 'socials',
   x: 0,
@@ -144,11 +144,13 @@ export const SOCIALS_BOARD = {
   profiles: [...config.sideBar.social]
     .sort((a, b) => SOCIAL_ORDER.indexOf(a.icon) - SOCIAL_ORDER.indexOf(b.icon))
     .map((s) => ({
-      name: { Twitter: 'X (Twitter)', Linkedin: 'LinkedIn', Github: 'GitHub' }[s.icon] || s.icon,
+      name: { X: 'X (Twitter)', Linkedin: 'LinkedIn', Github: 'GitHub' }[s.icon] || s.icon,
       icon: s.icon,
       handle: s.text,
       link: s.link,
       color: s.socialMediabg,
+      // these two logos are near-black, which would vanish on the dark card
+      hover: ['Github', 'X'].includes(s.icon) ? '#ffffff' : s.socialMediabg,
     })),
 };
 

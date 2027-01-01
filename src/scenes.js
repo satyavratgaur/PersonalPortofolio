@@ -1,11 +1,13 @@
-// The scene manager's states. Each scene is its own page for now (/arcade,
-// /garden); Phase 3 joins them with the exit from the arcade cabinet.
+// The site's pages. The garden is the home page; each page is downloaded only
+// when it is opened.
 export const SCENES = {
+  GARDEN: { path: '/', load: () => import('./garden/GardenPage') },
   ARCADE: { path: '/arcade', load: () => import('./arcade/ArcadePage') },
-  GARDEN: { path: '/garden', load: () => import('./garden/GardenPage') },
+  CLASSIC: { path: '/classic', load: () => import('./pages/home') },
 };
 
+// Any other address opens the garden, /garden (its first address) included.
 export const sceneForPath = (pathname) => {
-  const path = pathname.replace(/\/+$/, '');
-  return Object.keys(SCENES).find((key) => SCENES[key].path === path) || null;
+  const path = pathname.replace(/\/+$/, '') || '/';
+  return Object.keys(SCENES).find((key) => SCENES[key].path === path) || 'GARDEN';
 };

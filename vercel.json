@@ -1,3 +1,4 @@
 {
+  "redirects": [{ "source": "/garden", "destination": "/", "permanent": false }],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }
