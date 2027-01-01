@@ -1,5 +1,4 @@
-import React, { Suspense, lazy } from 'react';
-import Home from './pages/home';
+import React, { Component, Suspense, lazy } from 'react';
 import styled from 'styled-components';
 import config from './portfolioContentConfig.json';
 import { SCENES, sceneForPath } from './scenes';
@@ -14,25 +13,45 @@ export const StyledExternalLink = styled(ExternalLink)`
   }
 `;
 
-// 3D scenes (and three.js with them) are only downloaded on their own pages,
-// so the portfolio home page stays as light as before.
 const scenePages = Object.fromEntries(Object.entries(SCENES).map(([key, scene]) => [key, lazy(scene.load)]));
+const Classic = scenePages.CLASSIC;
+
+const canShow3D = () => {
+  try {
+    return Boolean(document.createElement('canvas').getContext('webgl2'));
+  } catch {
+    return false;
+  }
+};
+
+// The home page is 3D, so a browser that can't draw it, or a scene that breaks
+// while opening, gets the classic portfolio instead of an empty page.
+class ClassicIfBroken extends Component {
+  state = { broken: false };
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+  render() {
+    return this.state.broken ? <Classic config={config} /> : this.props.children;
+  }
+}
 
 function App() {
   const scene = sceneForPath(window.location.pathname);
-  if (scene) {
-    const ScenePage = scenePages[scene];
+  if (scene === 'CLASSIC' || !canShow3D()) {
     return (
-      <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#07060a' }} />}>
-        <ScenePage />
+      <Suspense fallback={null}>
+        <Classic config={config} />
       </Suspense>
     );
   }
+  const ScenePage = scenePages[scene];
   return (
-    <div className='App'>
-      {/* <NavbarTabs navbarContent={config.navbar}/> */}
-      <Home config={config} />
-    </div>
+    <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#07060a' }} />}>
+      <ClassicIfBroken>
+        <ScenePage />
+      </ClassicIfBroken>
+    </Suspense>
   );
 }
 
