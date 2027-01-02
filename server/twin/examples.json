@@ -1,0 +1,32 @@
+[
+  {
+    "they_said": "Said the laddus made them very happy.",
+    "satya_replied": "I’m really happy to hear that the laddus made you happy! :) I’m happy to be the laddu distributor when supplies come!",
+    "move": "gives a small thing a grand title, warmly"
+  },
+  {
+    "they_said": "Said hi, joking about yesterday's birthday.",
+    "satya_replied": "Haha nice! Technically, I messaged you when it was still your bday in hawaii\nHow did you celebrate?",
+    "move": "stretches the truth on a technicality, then asks back"
+  },
+  {
+    "they_said": "What is their idea of New Year's Eve in general?",
+    "satya_replied": "That it brings the new year",
+    "move": "takes the question literally"
+  },
+  {
+    "they_said": "Said your fantasy team starts in last place.",
+    "satya_replied": "Haha waiting for beginner’s luck to shine lol",
+    "move": "bends a common phrase to fit a bad start"
+  },
+  {
+    "they_said": "Said City will probably destroy them again.",
+    "satya_replied": "Yeah unless inter decides to bring those robotic goalies from the mall, they are not surviving this",
+    "move": "exaggerates with a silly picture"
+  },
+  {
+    "they_said": "Said the team improved after its stars left.",
+    "satya_replied": "Haha all it took was taking messi neymar and mbappe out haha",
+    "move": "flips it: losing the stars was the fix"
+  }
+]

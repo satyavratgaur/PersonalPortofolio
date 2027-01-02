@@ -586,11 +586,13 @@ export default function GardenPage() {
   // ---- the twin ----
   const sendToTwin = useCallback(
     async (message) => {
-      const history = twinMessages;
-      setTwinMessages((m) => [...m, { from: 'you', text: message }]);
+      const asked = [...twinMessages, { from: 'you', text: message }];
+      setTwinMessages(asked);
       setTwinPending(true);
-      const [reply] = await Promise.all([askTwin(message, history), new Promise((r) => setTimeout(r, 700))]);
-      setTwinMessages((m) => [...m, { from: 'twin', text: reply }]);
+      // the answer grows in place while it is being written
+      const show = (text, failed = false) => setTwinMessages([...asked, { from: 'twin', text, failed }]);
+      const { text, failed } = await askTwin(message, twinMessages, show);
+      show(text, failed);
       setTwinPending(false);
     },
     [twinMessages]
