@@ -1,4 +1,4 @@
-Satyavrat Gaur, who goes by Satya, is a cloud infrastructure engineer in San Diego who loves building things from scratch. By day Satya works on multi-cloud infrastructure and AI platforms at MGM Resorts International. Outside work, Satya builds their own products: strobe.fyi, Saturday.place and BetHabit.
+Satyavrat Gaur, who goes by Satya, is a cloud infrastructure engineer in San Francisco who loves building things from scratch. By day Satya works on multi-cloud infrastructure and AI platforms at MGM Resorts International. Outside work, Satya builds their own products: strobe.fyi, Saturday.place and BetHabit.
 
 ## Proudest of
 Building an AI gateway in a week. (The gateway itself is described under the MGM Resorts role below. Nothing more is known about that week.)
